@@ -224,7 +224,6 @@ export default function StudyPlan({
                 </span>
               </div>
 
-              <TaskPagination pagination={overduePagination} label="Overdue tasks pagination" />
               <div className="catchup-tasks-list">
                 {overduePagination.items.map((task) => {
                   const hasSubtopics = Array.isArray(task.subtopics) && task.subtopics.length > 0;
@@ -353,13 +352,13 @@ export default function StudyPlan({
                   );
                 })}
               </div>
+              <TaskPagination pagination={overduePagination} label="Overdue tasks pagination" />
             </div>
           )}
         </div>
       )}
 
       {/* Today's Task List */}
-      <TaskPagination pagination={todayPagination} label="Today's tasks pagination" />
       <div className="task-list">
         {filteredTasks.length === 0 ? (
           <div className="empty-tasks">
@@ -502,6 +501,7 @@ export default function StudyPlan({
           })
         )}
       </div>
+      <TaskPagination pagination={todayPagination} label="Today's tasks pagination" />
     </section>
   );
 }

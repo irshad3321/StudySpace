@@ -209,7 +209,6 @@ export default function AllTasks({
       </div>
 
       {/* Date Cards Section */}
-      <TaskPagination pagination={pagination} label="All tasks pagination" />
       <div className="date-groups-list">
         {filteredTasks.length === 0 ? (
           <div className="empty-tasks-card">
@@ -445,6 +444,7 @@ export default function AllTasks({
           })
         )}
       </div>
+      <TaskPagination pagination={pagination} label="All tasks pagination" />
     </div>
   );
 }
