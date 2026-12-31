@@ -1,4 +1,4 @@
-import { CalendarDays, FileText, Layers3, LayoutDashboard, ListTodo, LogOut, NotebookPen, Settings, Sparkles, Target, Video, X } from 'lucide-react';
+import { CalendarDays, FileText, Layers3, LayoutDashboard, ListTodo, LogOut, NotebookPen, Settings, Sparkles, Target, Video, Wallet, X } from 'lucide-react';
 
 const navigation = [
   { label: 'Workspace', items: [
@@ -7,6 +7,7 @@ const navigation = [
     { id: 'tasks', label: 'Tasks', icon: ListTodo },
     { id: 'meetings', label: 'Meetings', icon: Video },
     { id: 'goals', label: 'Goals', icon: Target },
+    { id: 'expenses', label: 'Expense Tracker', icon: Wallet },
     { id: 'assistant', label: 'AI Assistant', icon: Sparkles }
   ] },
   { label: 'Library', items: [

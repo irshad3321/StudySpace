@@ -2,7 +2,7 @@ import { ArrowUpRight, Bell, CalendarDays, FileText, ListTodo, Menu, Moon, Noteb
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatDate, formatTime } from '../lib/dates';
 
-const names = { dashboard: 'Dashboard', assistant: 'AI Assistant', calendar: 'Calendar', tasks: 'Tasks', meetings: 'Meetings', goals: 'Goals', documents: 'Documents', notes: 'Notes', settings: 'Settings' };
+const names = { dashboard: 'Dashboard', assistant: 'AI Assistant', calendar: 'Calendar', tasks: 'Tasks', meetings: 'Meetings', goals: 'Goals', expenses: 'Expense Tracker', documents: 'Documents', notes: 'Notes', settings: 'Settings' };
 const resources = [
   { key: 'tasks', kind: 'task', label: 'Task', icon: ListTodo, color: 'violet' },
   { key: 'events', kind: 'event', label: 'Event', icon: CalendarDays, color: 'violet' },

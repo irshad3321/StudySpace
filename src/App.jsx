@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, X } from 'lucide-react';
+import { Check, CircleAlert, Wallet, X } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import LoginPage from './components/LoginPage';
@@ -16,7 +16,7 @@ import GoalGate, { GoalPasswordEditor } from './components/life/GoalGate';
 import Documents, { DocumentEditor } from './components/life/Documents';
 import ScheduleEditor from './components/life/ScheduleEditor';
 import Assistant from './components/life/Assistant';
-import { Feedback, PageTitle } from './components/life/shared';
+import { Empty, Feedback, PageTitle } from './components/life/shared';
 import { useAuth } from './context/AuthContext';
 import { createTaskAPI, deleteTaskAPI, fetchTasksAPI, syncTasksAPI, updateTaskAPI } from './services/taskService';
 import { createNoteAPI, deleteNoteAPI, fetchNotesAPI, syncNotesAPI, updateNoteAPI } from './services/noteService';
@@ -27,7 +27,7 @@ import { agendaEntries, localDate, onDay } from './lib/dates';
 const emptyWorkspace = { events: [], meetings: [], goals: [], folders: [], documents: [] };
 const taskKey = (task) => task.id || task._id;
 const names = { events: 'Event', meetings: 'Meeting', goals: 'Goal', folders: 'Folder', documents: 'Document' };
-const workspacePages = ['dashboard', 'calendar', 'tasks', 'meetings', 'goals', 'assistant', 'documents', 'notes', 'settings'];
+const workspacePages = ['dashboard', 'calendar', 'tasks', 'meetings', 'goals', 'expenses', 'assistant', 'documents', 'notes', 'settings'];
 const taskViews = ['All tasks', 'Today’s plan'];
 
 function useSessionSelection(key, options) {
@@ -435,6 +435,10 @@ function Workspace({ user }) {
           {active === 'goals' && (goalWorkspace ? <Goals goals={goalWorkspace.goals} tasks={goalWorkspace.tasks} edit={edit}
             addTask={addTask} openTask={addTask} onLock={lockGoals} onPasswordSettings={openGoalPasswordSettings} /> :
             <GoalGate onUnlock={unlockGoals} onPasswordSettings={openGoalPasswordSettings} />)}
+          {active === 'expenses' && <>
+            <PageTitle title="Expense Tracker" />
+            <div className="life-card"><Empty icon={Wallet} title="Our team is working on that." /></div>
+          </>}
           {active === 'documents' && <Documents {...workspace} edit={edit} active={dialog} close={close} reportError={reportError} />}
           {active === 'assistant' && <Assistant today={today} tasks={tasks} agenda={agenda} documents={workspace.documents} addTask={addTask} edit={edit} navigate={navigate} />}
           {active === 'tasks' && <>
