@@ -27,6 +27,23 @@ import { agendaEntries, localDate, onDay } from './lib/dates';
 const emptyWorkspace = { events: [], meetings: [], goals: [], folders: [], documents: [] };
 const taskKey = (task) => task.id || task._id;
 const names = { events: 'Event', meetings: 'Meeting', goals: 'Goal', folders: 'Folder', documents: 'Document' };
+const workspacePages = ['dashboard', 'calendar', 'tasks', 'meetings', 'goals', 'assistant', 'documents', 'notes', 'settings'];
+const taskViews = ['All tasks', 'Today’s plan'];
+
+function useSessionSelection(key, options) {
+  const [selection, setSelection] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (options.includes(saved)) return saved;
+    } catch { /* Storage may be disabled. */ }
+    return options[0];
+  });
+  const select = (next) => {
+    setSelection(next);
+    try { sessionStorage.setItem(key, next); } catch { /* Keep navigation available without storage. */ }
+  };
+  return [selection, select];
+}
 
 function cachedItems(collection, userId) {
   try {
@@ -53,9 +70,11 @@ async function loadCollection(collection, userId, signal) {
 function Workspace({ user }) {
   const { logout, updateUserProfile } = useAuth();
   const userId = user.id || user._id;
-  const [active, setActive] = useState('dashboard');
+  const pageKey = 'lifeos_page_' + userId;
+  const taskViewKey = 'lifeos_task_view_' + userId;
+  const [active, setActive] = useSessionSelection(pageKey, workspacePages);
   const [activeNoteId, setActiveNoteId] = useState(null);
-  const [taskView, setTaskView] = useState('All tasks');
+  const [taskView, setTaskView] = useSessionSelection(taskViewKey, taskViews);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [workspace, setWorkspace] = useState(emptyWorkspace);
@@ -200,7 +219,16 @@ function Workspace({ user }) {
 
   const signOut = async () => {
     lockGoals();
-    try { await logout(); } catch (error) { reportError(error.message); }
+    try {
+      await logout();
+    } catch (error) {
+      reportError(error.message);
+      return;
+    }
+    try {
+      sessionStorage.removeItem(pageKey);
+      sessionStorage.removeItem(taskViewKey);
+    } catch { /* Storage may be disabled. */ }
   };
 
   const runWrite = async (operation) => {
@@ -411,8 +439,8 @@ function Workspace({ user }) {
           {active === 'assistant' && <Assistant today={today} tasks={tasks} agenda={agenda} documents={workspace.documents} addTask={addTask} edit={edit} navigate={navigate} />}
           {active === 'tasks' && <>
             <PageTitle title="Tasks" subtitle="Manage your priorities, deadlines and recurring work." />
-            <div className="life-segments life-list-filters">{['All tasks', 'Today’s plan'].map((mode) => <button key={mode} aria-pressed={taskView === mode} onClick={() => setTaskView(mode)}>{mode}</button>)}</div>
-            {taskView === 'All tasks' ? <AllTasks {...taskProps} /> : <StudyPlan {...taskProps} onSelectNav={() => setTaskView('All tasks')} />}
+            <div className="life-segments life-list-filters">{taskViews.map((mode) => <button key={mode} aria-pressed={taskView === mode} onClick={() => setTaskView(mode)}>{mode}</button>)}</div>
+            {taskView === taskViews[0] ? <AllTasks {...taskProps} /> : <StudyPlan {...taskProps} onSelectNav={() => setTaskView(taskViews[0])} />}
           </>}
           {active === 'notes' && <Notes notes={notes} activeNoteId={activeNoteId} setActiveNoteId={setActiveNoteId}
             onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />}
