@@ -1,275 +1,58 @@
-import React, { useState } from 'react';
-import { BookOpen, LogIn, UserPlus, AlertCircle, ArrowRight, Sparkles, KeyRound, ArrowLeft } from 'lucide-react';
+import { ArrowRight, CalendarDays, Layers3, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { Feedback, Field } from './life/shared';
 
 export default function LoginPage() {
-  const { login, register, resetPassword } = useAuth();
-
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
+  const { login, register, requestReset, resetPassword, sessionError } = useAuth();
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset'));
+  const [mode, setMode] = useState(token ? 'reset' : 'login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [track, setTrack] = useState('DSA & CS Prep');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setLoading(true);
-
-    let res;
-    if (mode === 'login') {
-      res = await login(email, password);
-    } else if (mode === 'register') {
-      res = await register(name, email, password, track);
-    } else if (mode === 'forgot') {
-      if (newPassword !== confirmPassword) {
-        setLoading(false);
-        setErrorMsg('Passwords do not match');
-        return;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const changeMode = (next) => {
+    setMode(next); setError(''); setNotice(''); setPassword('');
+    if (mode === 'reset') history.replaceState(null, '', window.location.pathname + window.location.search);
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    setError(''); setNotice(''); setBusy(true);
+    try {
+      if (mode === 'register') await register(name, email, password);
+      if (mode === 'login') await login(email, password);
+      if (mode === 'forgot') setNotice((await requestReset(email)).message);
+      if (mode === 'reset') {
+        const result = await resetPassword(token, password);
+        changeMode('login');
+        setNotice(result.message);
       }
-      if (newPassword.length < 6) {
-        setLoading(false);
-        setErrorMsg('Password must be at least 6 characters');
-        return;
-      }
-      res = await resetPassword(email, newPassword);
-    }
-
-    setLoading(false);
-    if (!res.success) {
-      setErrorMsg(res.message || 'Action failed');
-    }
+    } catch (error) { setError(error.message); } finally { setBusy(false); }
   };
 
-  return (
-    <div className="login-page-wrapper">
-      <div className="login-card-container">
-        {/* Brand Header */}
-        <div className="login-brand-header">
-          <div className="login-brand-badge">
-            <BookOpen size={24} strokeWidth={2.4} />
-          </div>
-          <h1 className="login-brand-title">StudySpace</h1>
-          <p className="login-brand-subtitle">
-            Personal Study Planner — Make today count, one task at a time.
-          </p>
-        </div>
-
-        {/* Auth Card */}
-        <div className="login-card">
-          {/* Tab Switch or Back Button */}
-          {mode === 'forgot' ? (
-            <div className="auth-tab-switch auth-recovery-header">
-              <button
-                type="button"
-                className="auth-back-link"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                }}
-              >
-                <ArrowLeft size={15} />
-                <span>Back to Sign In</span>
-              </button>
-              <div className="auth-recovery-title">
-                <KeyRound size={15} />
-                <span>Password Recovery</span>
-              </div>
-            </div>
-          ) : (
-            <div className="auth-tab-switch" style={{ borderTopLeftRadius: 'var(--radius-lg)', borderTopRightRadius: 'var(--radius-lg)' }}>
-              <button
-                type="button"
-                className={`auth-tab-btn ${mode === 'login' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                }}
-              >
-                <LogIn size={15} />
-                <span>Sign In</span>
-              </button>
-              <button
-                type="button"
-                className={`auth-tab-btn ${mode === 'register' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('register');
-                  setErrorMsg('');
-                }}
-              >
-                <UserPlus size={15} />
-                <span>Create Account</span>
-              </button>
-            </div>
-          )}
-
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="auth-error-banner">
-              <AlertCircle size={16} />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="login-form">
-            {mode === 'forgot' ? (
-              <>
-                <p className="auth-sub-instruction">
-                  Enter your registered email and choose a new password to recover access to your workspace.
-                </p>
-
-                <div className="form-group">
-                  <label htmlFor="login-email" className="form-label">Registered Email Address</label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    className="form-input"
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    autoFocus
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="login-new-password" className="form-label">New Password</label>
-                  <input
-                    id="login-new-password"
-                    type="password"
-                    className="form-input"
-                    placeholder="At least 6 characters"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="login-confirm-password" className="form-label">Confirm New Password</label>
-                  <input
-                    id="login-confirm-password"
-                    type="password"
-                    className="form-input"
-                    placeholder="Re-enter new password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <button 
-                  type="submit" 
-                  className="btn-primary login-submit-btn"
-                  disabled={loading}
-                >
-                  <span>{loading ? 'Resetting Password...' : 'Reset Password & Sign In'}</span>
-                  <ArrowRight size={16} />
-                </button>
-              </>
-            ) : (
-              <>
-                {mode === 'register' && (
-                  <>
-                    <div className="form-group">
-                      <label htmlFor="login-name" className="form-label">Full Name</label>
-                      <input
-                        id="login-name"
-                        type="text"
-                        className="form-input"
-                        placeholder="e.g. Irshad"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="login-track" className="form-label">Study Track</label>
-                      <select
-                        id="login-track"
-                        className="form-select"
-                        value={track}
-                        onChange={(e) => setTrack(e.target.value)}
-                      >
-                        <option value="DSA & CS Prep">DSA & CS Prep</option>
-                        <option value="Full Stack Development">Full Stack Development</option>
-                        <option value="Machine Learning & AI">Machine Learning & AI</option>
-                        <option value="Core CS & Systems">Core CS & Systems</option>
-                      </select>
-                    </div>
-                  </>
-                )}
-
-                <div className="form-group">
-                  <label htmlFor="login-email" className="form-label">Email Address</label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    className="form-input"
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    autoFocus
-                  />
-                </div>
-
-                <div className="form-group">
-                  <div className="form-label-row">
-                    <label htmlFor="login-password" className="form-label" style={{ marginBottom: 0 }}>Password</label>
-                    {mode === 'login' && (
-                      <button
-                        type="button"
-                        className="forgot-password-link"
-                        onClick={() => {
-                          setMode('forgot');
-                          setErrorMsg('');
-                          setNewPassword('');
-                          setConfirmPassword('');
-                        }}
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    id="login-password"
-                    type="password"
-                    className="form-input"
-                    placeholder={mode === 'register' ? 'At least 6 characters' : 'Enter your password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <button 
-                  type="submit" 
-                  className="btn-primary login-submit-btn"
-                  disabled={loading}
-                >
-                  <span>{loading ? 'Please wait...' : mode === 'login' ? 'Sign In to Workspace' : 'Create My Account'}</span>
-                  <ArrowRight size={16} />
-                </button>
-              </>
-            )}
-          </form>
-
-          {/* Productivity note */}
-          <div className="login-card-footer">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
-              <span>Plan your daily study goals and build lasting productivity.</span>
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const titles = { login: 'Sign in', register: 'Create your account', forgot: 'Recover your account', reset: 'Set a new password' };
+  const action = mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Update password' : titles[mode];
+  return <main className="life-login">
+    <aside className="life-login-brand">
+      <div className="life-login-mark"><Layers3 size={27} /> LIFE OS</div>
+      <div><h1>Organise, Plan,<br />Live Better</h1><p>One workspace for your schedule, tasks, goals, and important files.</p></div>
+      <div className="life-login-footer"><CalendarDays size={17} /> Plan your day <ShieldCheck size={17} /> Keep your workspace private</div>
+    </aside>
+    <section className="life-login-side">
+      <form className="life-login-form" onSubmit={submit}>
+        <h2>{titles[mode]}</h2>
+        <p>{mode === 'forgot' ? 'We’ll send a one-time link to your registered email.' : mode === 'reset' ? 'Choose a new password for your LIFE OS account.' : 'Access your personal workspace.'}</p>
+        <Feedback error={error || sessionError} />
+        {notice && <div className="life-feedback life-success" role="status">{notice}</div>}
+        {mode === 'register' && <Field label="Name"><input required autoComplete="name" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></Field>}
+        {mode !== 'reset' && <Field label="Email"><input type="email" required autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></Field>}
+        {mode !== 'forgot' && <Field label={mode === 'reset' ? 'New password' : 'Password'}><input type="password" required minLength={mode === 'reset' ? 8 : mode === 'register' ? 6 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></Field>}
+        {mode === 'login' && <button type="button" className="life-text-button" onClick={() => changeMode('forgot')}>Forgot password?</button>}
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin-animate" /> : <ArrowRight size={17} />}{action}</button>
+        <button type="button" className="life-text-button" onClick={() => changeMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create an account' : 'Back to sign in'}</button>
+      </form>
+    </section>
+  </main>;
 }

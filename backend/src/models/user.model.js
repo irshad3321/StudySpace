@@ -7,16 +7,17 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please provide a name'],
       trim: true,
-      maxlength: [50, 'Name cannot be more than 50 characters']
+      maxlength: [100, 'Name cannot be more than 100 characters']
     },
     email: {
       type: String,
       required: [true, 'Please provide an email address'],
       unique: true,
+      maxlength: 254,
       lowercase: true,
       trim: true,
       match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
         'Please provide a valid email address'
       ]
     },
@@ -28,9 +29,15 @@ const userSchema = new mongoose.Schema(
     },
     track: {
       type: String,
-      default: 'DSA & CS Prep',
+      default: 'Personal',
       trim: true
     },
+    sessionVersion: { type: Number, default: 0, select: false },
+    goalsPasswordHash: { type: String, select: false },
+    goalsPasswordVersion: { type: Number, default: 0 },
+    resetTokenHash: { type: String, select: false, index: true, sparse: true },
+    resetExpiresAt: { type: Date, select: false },
+    resetRequestedAt: { type: Date, select: false },
     settings: {
       darkMode: {
         type: Boolean,

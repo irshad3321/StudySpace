@@ -28,10 +28,10 @@ export const protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, config.jwtSecret);
-    const user = await User.findById(decoded.id).select('-password');
+    const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+    const user = await User.findById(decoded.id).select('+sessionVersion');
 
-    if (!user) {
+    if (!user || (decoded.version || 0) !== (user.sessionVersion || 0)) {
       return res.status(401).json({
         success: false,
         message: 'The user belonging to this token no longer exists'
@@ -40,8 +40,9 @@ export const protect = async (req, res, next) => {
 
     req.user = user;
     req.userId = user._id;
+    req.authToken = token;
     next();
-  } catch (error) {
+  } catch {
     return res.status(401).json({
       success: false,
       message: 'Not authorized, token invalid or expired'

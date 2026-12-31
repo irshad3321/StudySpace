@@ -1,274 +1,70 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api } from '../services/api';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
-const API_ROOT = import.meta.env.VITE_API_URL || 'https://backend-irshad21.vercel.app';
-const API_BASE_URL = `${API_ROOT.replace(/\/$/, '')}/api/auth`;
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [isLoading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('studyspace_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [isLoading, setIsLoading] = useState(!localStorage.getItem('studyspace_user'));
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
-
-  // Helper to build auth headers (supports both Bearer token and cookies)
-  const getAuthHeaders = () => {
-    const headers = { 'Content-Type': 'application/json' };
-    const token = localStorage.getItem('studyspace_token');
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    return headers;
-  };
-
-  // Check active session via token/cookie on mount
   useEffect(() => {
-    let isMounted = true;
-
-    const checkSession = async () => {
-      try {
-        const token = localStorage.getItem('studyspace_token');
-        const cachedUser = localStorage.getItem('studyspace_user');
-
-        // If neither token nor cached user exists, user is definitely logged out
-        if (!token && !cachedUser) {
-          if (isMounted) {
-            setUser(null);
-            setIsLoading(false);
-          }
-          return;
-        }
-
-        const headers = {};
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
-
-        const response = await fetch(`${API_BASE_URL}/me`, {
-          method: 'GET',
-          headers,
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (isMounted && data.user) {
-            setUser(data.user);
-            localStorage.setItem('studyspace_user', JSON.stringify(data.user));
-          }
-        } else if (response.status === 401 || response.status === 403) {
-          // Token is explicitly expired or invalid
-          if (isMounted) {
-            setUser(null);
-            localStorage.removeItem('studyspace_user');
-            localStorage.removeItem('studyspace_token');
-          }
-        }
-      } catch (err) {
-        console.warn('Session verification fallback to cached user:', err);
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    checkSession();
-
-    return () => {
-      isMounted = false;
-    };
+    const controller = new AbortController();
+    api('/auth/me', { signal: controller.signal }).then(({ user }) => setUser(user)).catch((error) => {
+      if (error.name === 'AbortError') return;
+      if (error.status === 401) {
+        localStorage.removeItem('studyspace_token');
+        localStorage.removeItem('studyspace_user');
+      } else setSessionError(error.message);
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, []);
 
-  // Login handler
-  const login = async (email, password) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Login failed');
-      }
-
-      if (data.token) {
-        localStorage.setItem('studyspace_token', data.token);
-      }
-      if (data.user) {
-        localStorage.setItem('studyspace_user', JSON.stringify(data.user));
-      }
-
-      setUser(data.user);
-      setIsAuthModalOpen(false);
-      return { success: true };
-    } catch (err) {
-      return { success: false, message: err.message };
-    }
+  const authenticate = async (path, body) => {
+    const data = await api('/auth/' + path, { method: 'POST', body });
+    if (data.token) localStorage.setItem('studyspace_token', data.token);
+    setUser(data.user);
+    setSessionError('');
+    return data;
   };
 
-  // Register handler
-  const register = async (name, email, password, track) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name, email, password, track })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed');
-      }
-
-      if (data.token) {
-        localStorage.setItem('studyspace_token', data.token);
-      }
-      if (data.user) {
-        localStorage.setItem('studyspace_user', JSON.stringify(data.user));
-      }
-
-      setUser(data.user);
-      setIsAuthModalOpen(false);
-      return { success: true };
-    } catch (err) {
-      return { success: false, message: err.message };
-    }
+  const login = (email, password) => authenticate('login', { email, password });
+  const register = (name, email, password) => authenticate('register', { name, email, password });
+  const requestReset = (email) => api('/auth/forgot-password', { method: 'POST', body: { email } });
+  const resetPassword = async (token, newPassword) => {
+    const result = await api('/auth/reset-password', { method: 'POST', body: { token, newPassword } });
+    localStorage.removeItem('studyspace_token');
+    localStorage.removeItem('studyspace_user');
+    setUser(null);
+    setSessionError('');
+    return result;
   };
-
-  // Logout handler
   const logout = async () => {
+    await api('/auth/logout', { method: 'POST' });
+    localStorage.removeItem('studyspace_token');
+    localStorage.removeItem('studyspace_user');
+    setUser(null);
+  };
+
+  const updateUserProfile = async (body) => {
     try {
-      await fetch(`${API_BASE_URL}/logout`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include'
-      });
-    } catch (err) {
-      console.error('Logout request error:', err);
-    } finally {
-      setUser(null);
-      localStorage.removeItem('studyspace_user');
-      localStorage.removeItem('studyspace_token');
+      const { user: updated } = await api('/auth/profile', { method: 'PUT', body });
+      setUser(updated);
+      return { success: true, user: updated };
+    } catch (error) {
+      return { success: false, message: error.message };
     }
   };
 
-  // Reset password handler (Forgot Password)
-  const resetPassword = async (email, newPassword) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, newPassword })
-      });
+  return <AuthContext.Provider value={{
+    user, isAuthenticated: Boolean(user), isLoading, sessionError, login, register,
+    requestReset, resetPassword, logout, updateUserProfile
+  }}>{children}</AuthContext.Provider>;
+}
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Password reset failed');
-      }
-
-      if (data.token) {
-        localStorage.setItem('studyspace_token', data.token);
-      }
-      if (data.user) {
-        localStorage.setItem('studyspace_user', JSON.stringify(data.user));
-      }
-
-      setUser(data.user);
-      setIsAuthModalOpen(false);
-      return { success: true, message: data.message };
-    } catch (err) {
-      return { success: false, message: err.message };
-    }
-  };
-
-  // API-backed user profile update handler (persists to MongoDB)
-  const updateUserProfile = async (updatedFields) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/profile`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(updatedFields)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to update profile');
-      }
-
-      if (data.user) {
-        setUser(data.user);
-        localStorage.setItem('studyspace_user', JSON.stringify(data.user));
-      }
-
-      return { success: true, user: data.user };
-    } catch (err) {
-      console.error('Update profile API error:', err);
-      // Fallback local update
-      setUser((prev) => {
-        const fallbackUser = prev ? { ...prev, ...updatedFields } : null;
-        if (fallbackUser) {
-          localStorage.setItem('studyspace_user', JSON.stringify(fallbackUser));
-        }
-        return fallbackUser;
-      });
-      return { success: false, message: err.message };
-    }
-  };
-
-  const openAuthModal = (mode = 'login') => {
-    setAuthMode(mode);
-    setIsAuthModalOpen(true);
-  };
-
-  const closeAuthModal = () => {
-    setIsAuthModalOpen(false);
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        isLoading,
-        login,
-        register,
-        logout,
-        resetPassword,
-        updateUserProfile,
-        isAuthModalOpen,
-        authMode,
-        setAuthMode,
-        openAuthModal,
-        closeAuthModal
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
-export const useAuth = () => {
+// oxlint-disable-next-line react/only-export-components
+export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
-};
+}

@@ -1,7 +1,7 @@
 {
   "name": "studyspace-backend",
   "version": "1.0.0",
-  "description": "Backend API foundation for StudySpace",
+  "description": "User-scoped API for LIFE OS",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -22,7 +22,10 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.2"
+    "mongoose": "^9.11.2",
+    "pdfjs-dist": "^6.5.438",
+    "word-extractor": "^1.0.4",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"

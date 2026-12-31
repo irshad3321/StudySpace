@@ -1,205 +1,150 @@
 import mongoose from 'mongoose';
 import Task from '../models/task.model.js';
+import { Goal } from '../models/workspace.model.js';
+import { advanceDate, utcDateKey } from '../services/dates.js';
+import { findGoalAccess } from '../services/goalAccess.js';
 
-/**
- * Get all tasks for the authenticated user
- * GET /api/tasks
- */
-export const getTasks = async (req, res, next) => {
-  try {
-    const userId = req.userId || req.user?._id;
-    const tasks = await Task.find({ user: userId }).sort({ date: 1, createdAt: 1 });
+const taskFields = ['title', 'subtopics', 'date', 'completed', 'category', 'learnedDate', 'priority', 'deadline', 'recurrence', 'goal', 'milestone'];
+const errorWithStatus = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+const ownedTasks = (user) => Task.find({ user }).sort({ date: 1, createdAt: 1 });
+const hasGoalFields = (fields) => 'goal' in fields || 'milestone' in fields;
 
-    res.status(200).json({
-      success: true,
-      count: tasks.length,
-      tasks
-    });
-  } catch (error) {
-    next(error);
+function taskForResponse(task, goalAccess) {
+  const data = task.toJSON();
+  if (!goalAccess) {
+    delete data.goal;
+    delete data.milestone;
   }
-};
+  return data;
+}
 
-/**
- * Create a new task
- * POST /api/tasks
- */
-export const createTask = async (req, res, next) => {
-  try {
-    const userId = req.userId || req.user?._id;
-    const { title, subtopics, date, completed, category, learnedDate } = req.body;
+async function taskGoalAccess(req, fields) {
+  const goalAccess = await findGoalAccess(req);
+  if (!goalAccess && hasGoalFields(fields)) throw errorWithStatus(423, 'Unlock Goals to change a task’s goal link.');
+  return goalAccess;
+}
 
-    if (!title || !title.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide a task title'
-      });
-    }
-
-    const task = await Task.create({
-      user: userId,
-      title: title.trim(),
-      subtopics: Array.isArray(subtopics) ? subtopics : [],
-      date: date || new Date().toISOString().split('T')[0],
-      completed: !!completed,
-      category: category ? category.trim() : 'General',
-      learnedDate: learnedDate || null
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Task created successfully',
-      task
-    });
-  } catch (error) {
-    next(error);
+function taskInput(source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) throw errorWithStatus(400, 'Invalid task data.');
+  const fields = {};
+  for (const name of taskFields) if (Object.hasOwn(source, name)) fields[name] = source[name];
+  if ('title' in fields && (typeof fields.title !== 'string' || !fields.title.trim() || fields.title.length > 160)) {
+    throw errorWithStatus(400, 'Enter a task title of up to 160 characters.');
   }
-};
-
-/**
- * Update an existing task
- * PUT /api/tasks/:id
- */
-export const updateTask = async (req, res, next) => {
-  try {
-    const userId = req.userId || req.user?._id;
-    const { id } = req.params;
-    const { title, subtopics, date, completed, category, learnedDate } = req.body;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid task ID format'
-      });
-    }
-
-    // Find task belonging to this user
-    const task = await Task.findOne({ _id: id, user: userId });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: 'Task not found or unauthorized'
-      });
-    }
-
-    if (title !== undefined) task.title = title.trim();
-    if (subtopics !== undefined && Array.isArray(subtopics)) {
-      task.subtopics = subtopics;
-      task.markModified('subtopics');
-    }
-    if (date !== undefined) task.date = date;
-    if (completed !== undefined) {
-      task.completed = !!completed;
-      task.markModified('completed');
-    }
-    if (learnedDate !== undefined) task.learnedDate = learnedDate;
-    if (category !== undefined) task.category = category.trim();
-
-    await task.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Task updated successfully',
-      task
-    });
-  } catch (error) {
-    next(error);
+  if ('category' in fields && typeof fields.category !== 'string') throw errorWithStatus(400, 'Enter a valid category.');
+  if ('completed' in fields && typeof fields.completed !== 'boolean') throw errorWithStatus(400, 'Completion must be true or false.');
+  if ('subtopics' in fields && (!Array.isArray(fields.subtopics) || fields.subtopics.length > 100)) {
+    throw errorWithStatus(400, 'Use up to 100 checklist items.');
   }
-};
+  for (const key of ['goal', 'milestone', 'deadline', 'learnedDate']) if (fields[key] === '') fields[key] = null;
+  return fields;
+}
 
-/**
- * Delete a task
- * DELETE /api/tasks/:id
- */
-export const deleteTask = async (req, res, next) => {
-  try {
-    const userId = req.userId || req.user?._id;
-    const { id } = req.params;
+async function checkGoal(task, user) {
+  if (!task.goal && !task.milestone) return;
+  const goal = task.goal && await Goal.findOne({ _id: task.goal, user });
+  if (!goal) throw errorWithStatus(404, 'Goal not found.');
+  if (task.milestone && !goal.milestones.id(task.milestone)) throw errorWithStatus(404, 'Milestone not found.');
+}
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid task ID format'
-      });
-    }
-
-    const task = await Task.findOneAndDelete({ _id: id, user: userId });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: 'Task not found or unauthorized'
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Task deleted successfully',
-      id
-    });
-  } catch (error) {
-    next(error);
+function setRecurrenceAnchor(task) {
+  if (task.recurrence !== 'monthly') return;
+  if (!task.recurrenceDay || task.isModified('date')) task.recurrenceDay = Number(task.date?.slice(-2));
+  if (!task.recurrenceDeadlineDay || task.isModified('deadline')) {
+    task.recurrenceDeadlineDay = task.deadline ? Number(task.deadline.slice(-2)) : undefined;
   }
-};
+}
 
-/**
- * Bulk sync tasks from client localStorage to cloud database
- * POST /api/tasks/sync
- */
-export const bulkSyncTasks = async (req, res, next) => {
+async function nextOccurrence(task) {
+  if (!task.completed || !task.recurrence || task.recurrence === 'none') return;
+  const date = advanceDate(task.date, task.recurrence, task.recurrenceDay);
+  const deadline = task.deadline ? advanceDate(task.deadline, task.recurrence, task.recurrenceDeadlineDay) : null;
+  const filter = { user: task.user, previousOccurrence: task._id };
   try {
-    const userId = req.userId || req.user?._id;
-    const { tasks } = req.body;
-
-    if (!Array.isArray(tasks) || tasks.length === 0) {
-      // Just return current database tasks
-      const currentTasks = await Task.find({ user: userId }).sort({ date: 1, createdAt: 1 });
-      return res.status(200).json({
-        success: true,
-        tasks: currentTasks
-      });
-    }
-
-    // Get existing tasks to avoid duplicate inserts
-    const existingTasks = await Task.find({ user: userId });
-    const existingKeys = new Set(
-      existingTasks.map(t => `${t.title.trim().toLowerCase()}_${t.date}`)
-    );
-
-    const tasksToInsert = [];
-    for (const t of tasks) {
-      if (!t.title || !t.title.trim()) continue;
-      const dateKey = t.date || new Date().toISOString().split('T')[0];
-      const matchKey = `${t.title.trim().toLowerCase()}_${dateKey}`;
-
-      if (!existingKeys.has(matchKey)) {
-        tasksToInsert.push({
-          user: userId,
-          title: t.title.trim(),
-          subtopics: Array.isArray(t.subtopics) ? t.subtopics : [],
-          date: dateKey,
-          completed: !!t.completed,
-          category: t.category || 'General',
-          learnedDate: t.learnedDate || null
-        });
-        existingKeys.add(matchKey);
+    await Task.updateOne(filter, {
+      $setOnInsert: {
+        title: task.title, category: task.category, priority: task.priority, date, deadline,
+        recurrence: task.recurrence, goal: task.goal, milestone: task.milestone,
+        recurrenceDay: task.recurrenceDay, recurrenceDeadlineDay: task.recurrenceDeadlineDay,
+        subtopics: task.subtopics.map(({ id, text }) => ({ id, text, completed: false })),
+        completed: false, learnedDate: null, createdAt: new Date(), updatedAt: new Date()
       }
-    }
-
-    if (tasksToInsert.length > 0) {
-      await Task.insertMany(tasksToInsert);
-    }
-
-    // Return the complete merged set of tasks
-    const allTasks = await Task.find({ user: userId }).sort({ date: 1, createdAt: 1 });
-
-    res.status(200).json({
-      success: true,
-      count: allTasks.length,
-      tasks: allTasks
-    });
+    }, { upsert: true, runValidators: true, timestamps: false });
   } catch (error) {
-    next(error);
+    if (error.code !== 11000 || !(await Task.exists(filter))) throw error;
   }
-};
+}
+
+export async function getTasks(req, res, next) {
+  try {
+    const goalAccess = await findGoalAccess(req);
+    const tasks = await ownedTasks(req.userId);
+    res.json({ success: true, count: tasks.length, tasks: tasks.map((task) => taskForResponse(task, goalAccess)) });
+  } catch (error) { next(error); }
+}
+
+export async function createTask(req, res, next) {
+  try {
+    const fields = taskInput(req.body);
+    const goalAccess = await taskGoalAccess(req, fields);
+    const task = new Task({ ...fields, user: req.userId });
+    if (task.completed) task.learnedDate ||= utcDateKey();
+    setRecurrenceAnchor(task);
+    await checkGoal(task, req.userId);
+    await task.save();
+    await nextOccurrence(task);
+    res.status(201).json({ success: true, task: taskForResponse(task, goalAccess) });
+  } catch (error) { next(error); }
+}
+
+export async function updateTask(req, res, next) {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) throw errorWithStatus(400, 'Invalid task ID.');
+    const task = await Task.findOne({ _id: req.params.id, user: req.userId });
+    if (!task) throw errorWithStatus(404, 'Task not found.');
+    const fields = taskInput(req.body);
+    const goalAccess = await taskGoalAccess(req, fields);
+    task.set(fields);
+    if ('completed' in fields) task.learnedDate = task.completed ? task.learnedDate || utcDateKey() : null;
+    if (hasGoalFields(fields)) await checkGoal(task, req.userId);
+    if ('recurrence' in fields || 'date' in fields || 'deadline' in fields) setRecurrenceAnchor(task);
+    await task.save();
+    if (fields.completed === true || 'recurrence' in fields) await nextOccurrence(task);
+    res.json({ success: true, task: taskForResponse(task, goalAccess) });
+  } catch (error) { next(error); }
+}
+
+export async function deleteTask(req, res, next) {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) throw errorWithStatus(400, 'Invalid task ID.');
+    const task = await Task.findOneAndDelete({ _id: req.params.id, user: req.userId });
+    if (!task) throw errorWithStatus(404, 'Task not found.');
+    res.json({ success: true, id: req.params.id });
+  } catch (error) { next(error); }
+}
+
+export async function bulkSyncTasks(req, res, next) {
+  try {
+    const incoming = req.body.tasks;
+    if (Array.isArray(incoming) && incoming.length) {
+      const current = await ownedTasks(req.userId);
+      const keys = new Set(current.map(({ title, date }) => title.toLowerCase().trim() + '|' + date));
+      const tasks = [];
+      for (const value of incoming) {
+        if (typeof value?.title !== 'string' || !value.title.trim()) continue;
+        const fields = taskInput(value);
+        fields.date ||= utcDateKey();
+        const key = fields.title.toLowerCase().trim() + '|' + fields.date;
+        if (keys.has(key)) continue;
+        delete fields.goal;
+        delete fields.milestone;
+        tasks.push({ ...fields, user: req.userId });
+        keys.add(key);
+      }
+      if (tasks.length) await Task.insertMany(tasks);
+    }
+    const goalAccess = await findGoalAccess(req);
+    const tasks = await ownedTasks(req.userId);
+    res.json({ success: true, count: tasks.length, tasks: tasks.map((task) => taskForResponse(task, goalAccess)) });
+  } catch (error) { next(error); }
+}

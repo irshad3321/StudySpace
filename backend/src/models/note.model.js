@@ -31,10 +31,12 @@ const noteSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please provide a note title'],
       trim: true,
+      maxlength: 160,
       default: 'Untitled Note'
     },
     content: {
       type: String,
+      maxlength: 50000,
       default: ''
     },
     items: {

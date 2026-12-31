@@ -13,16 +13,12 @@ import {
   Clock,
   Sparkles
 } from 'lucide-react';
-
-const getLocalDateString = (d = new Date()) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
+import { formatDate, onDate, shiftDate } from '../lib/dates';
+import { Select } from './life/shared';
 
 export default function AllTasks({ 
-  tasks, 
+  tasks,
+  today: todayStr,
   onEditTask, 
   onDeleteTask, 
   onOpenAddModal,
@@ -32,8 +28,9 @@ export default function AllTasks({
   onMoveTaskToToday
 }) {
   const [dateFilter, setDateFilter] = useState('all');
-
-  const todayStr = getLocalDateString();
+  const [priority, setPriority] = useState('');
+  const [category, setCategory] = useState('');
+  const categories = [...new Set(tasks.map((task) => task.category || 'General'))].sort();
 
   const getCategoryClass = (category) => {
     switch (category?.toLowerCase()) {
@@ -60,10 +57,8 @@ export default function AllTasks({
     const formatted = dateObj.toLocaleDateString('en-US', options);
 
     // Calculate relative day
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(dateObj);
-    target.setHours(0, 0, 0, 0);
+    const today = onDate(todayStr);
+    const target = onDate(dateStr);
     
     const diffTime = target - today;
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
@@ -91,22 +86,21 @@ export default function AllTasks({
   };
 
   // Count totals for filter chips
-  const missedTotalCount = tasks.filter((t) => {
-    const { diffDays } = formatDateLabel(t.date || todayStr);
-    return diffDays < 0 && !t.completed;
-  }).length;
+  const overdue = (task) => !task.completed && ((task.date || todayStr) < todayStr || (task.deadline && task.deadline < todayStr));
+  const missedTotalCount = tasks.filter(overdue).length;
 
-  const coveredTotalCount = tasks.filter((t) => t.completed).length;
+  const completedTotalCount = tasks.filter((t) => t.completed).length;
 
   // Filter tasks based on selected date filter
   const filteredTasks = tasks.filter((task) => {
     const taskDate = task.date || todayStr;
     const { diffDays } = formatDateLabel(taskDate);
-
-    if (dateFilter === 'today') return diffDays === 0;
-    if (dateFilter === 'tomorrow') return diffDays === 1;
+    if (priority && priority !== (task.priority || 'normal')) return false;
+    if (category && category !== (task.category || 'General')) return false;
+    if (dateFilter === 'today') return diffDays === 0 || task.deadline === todayStr;
+    if (dateFilter === 'tomorrow') return diffDays === 1 || task.deadline === shiftDate(todayStr, 1);
     if (dateFilter === 'upcoming') return diffDays >= 0;
-    if (dateFilter === 'missed') return diffDays < 0 && !task.completed;
+    if (dateFilter === 'missed') return overdue(task);
     if (dateFilter === 'completed') return task.completed;
     return true; // 'all'
   });
@@ -134,59 +128,68 @@ export default function AllTasks({
               <CalendarDays size={20} />
             </div>
             <div>
-              <h2 className="section-heading">All Study Tasks by Date</h2>
-              <p className="summary-subtitle">
-                Scheduled study milestones, review log, and catch up on missed topics
-              </p>
+              <h2 className="section-heading">Task schedule</h2>
             </div>
           </div>
         </div>
 
         <div className="plan-actions-group">
           {/* Date Filter Chips */}
-          <div className="filter-chips">
+          <div className="filter-chips" role="group" aria-label="Task date and status filters">
             <button
               className={`chip-btn ${dateFilter === 'all' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'all'}
               onClick={() => setDateFilter('all')}
             >
               All ({tasks.length})
             </button>
             <button
               className={`chip-btn ${dateFilter === 'today' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'today'}
               onClick={() => setDateFilter('today')}
             >
               Today
             </button>
             <button
               className={`chip-btn ${dateFilter === 'tomorrow' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'tomorrow'}
               onClick={() => setDateFilter('tomorrow')}
             >
               Tomorrow
             </button>
             <button
               className={`chip-btn ${dateFilter === 'upcoming' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'upcoming'}
               onClick={() => setDateFilter('upcoming')}
             >
               Upcoming
             </button>
             <button
               className={`chip-btn chip-missed ${dateFilter === 'missed' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'missed'}
               onClick={() => setDateFilter('missed')}
             >
-              Not Covered {missedTotalCount > 0 ? `(${missedTotalCount})` : ''}
+              Overdue {missedTotalCount > 0 ? `(${missedTotalCount})` : ''}
             </button>
             <button
               className={`chip-btn ${dateFilter === 'completed' ? 'active' : ''}`}
+              aria-pressed={dateFilter === 'completed'}
               onClick={() => setDateFilter('completed')}
             >
-              Covered ({coveredTotalCount})
+              Completed ({completedTotalCount})
             </button>
           </div>
 
-          <button 
+          <Select aria-label="Filter by priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
+            <option value="">All priorities</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
+          </Select>
+          <Select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}
+          </Select>
+          <button
             className="btn-primary" 
             onClick={onOpenAddModal}
-            aria-label="Add new study task"
+            aria-label="Add new task"
           >
             <Plus size={16} />
             <span>Add Task</span>
@@ -202,7 +205,7 @@ export default function AllTasks({
               <BookOpen size={22} />
             </div>
             <p style={{ fontWeight: 600, color: 'var(--text-main)' }}>No tasks found for this date filter.</p>
-            <p className="summary-subtitle">Try selecting another filter or create a new scheduled study task.</p>
+            <p className="summary-subtitle">Try selecting another filter or scheduling a task.</p>
           </div>
         ) : (
           sortedDateKeys.map((dateKey) => {
@@ -226,7 +229,7 @@ export default function AllTasks({
 
                   <div className="date-card-meta-right">
                     <span className="date-completion-ratio">
-                      {completedCount} of {dateTasks.length} covered
+                      {completedCount} of {dateTasks.length} completed
                     </span>
                     {allDateDone && (
                       <span className="date-all-done-badge">
@@ -235,7 +238,7 @@ export default function AllTasks({
                     )}
                     {missedInDate > 0 && (
                       <span className="date-missed-badge">
-                        <AlertCircle size={12} /> {missedInDate} not covered
+                        <AlertCircle size={12} /> {missedInDate} not completed
                       </span>
                     )}
                   </div>
@@ -270,7 +273,7 @@ export default function AllTasks({
                                 onToggleTask(task.id || task._id);
                               }
                             }}
-                            title={isDone ? 'Mark as incomplete' : isMissed ? 'Mark as learned today' : 'Mark as complete'}
+                            title={isDone ? 'Mark as incomplete' : isMissed ? 'Mark as completed today' : 'Mark as complete'}
                           >
                             {isDone ? (
                               <Check size={13} strokeWidth={3} />
@@ -286,14 +289,19 @@ export default function AllTasks({
                               <span className={`task-title ${isMissed ? 'missed-title' : ''}`}>
                                 {task.title}
                               </span>
+                              <div className="life-task-meta">
+                                {task.priority && task.priority !== 'normal' && <span className={task.priority}>{task.priority}</span>}
+                                {task.deadline && <span className={task.deadline < todayStr && !isDone ? 'late' : ''}>Due {formatDate(task.deadline)}</span>}
+                                {task.recurrence && task.recurrence !== 'none' && <span>{task.recurrence}</span>}
+                              </div>
                               {isLearnedToday && (
                                 <span className="badge-learned-today">
-                                  <Sparkles size={11} /> Learned Today
+                                  <Sparkles size={11} /> Completed Today
                                 </span>
                               )}
                               {hasSubtopics && (
                                 <span className={`task-subtopics-badge ${isMissed ? 'missed-badge' : ''}`}>
-                                  {completedSubs}/{task.subtopics.length} covered
+                                  {completedSubs}/{task.subtopics.length} completed
                                 </span>
                               )}
                             </div>
@@ -348,16 +356,16 @@ export default function AllTasks({
                             </span>
                           )}
 
-                          {/* Quick Action for Missed Tasks: Learned Today */}
+                          {/* Quick Action for Missed Tasks: Completed Today */}
                           {isMissed && (
                             <button
                               type="button"
                               className="btn-mark-learned-today"
                               onClick={() => onMarkLearnedToday && onMarkLearnedToday(task.id || task._id)}
-                              title="Mark this task as learned today"
+                              title="Mark this task as completed today"
                             >
                               <Sparkles size={12} />
-                              <span>Learned Today</span>
+                              <span>Completed Today</span>
                             </button>
                           )}
 
@@ -366,7 +374,7 @@ export default function AllTasks({
                             {isLearnedToday ? (
                               <>
                                 <Sparkles size={13} />
-                                <span>Learned Today</span>
+                                <span>Completed Today</span>
                               </>
                             ) : isDone ? (
                               <>
@@ -392,7 +400,7 @@ export default function AllTasks({
                               <button
                                 className="task-action-btn move-btn"
                                 onClick={() => onMoveTaskToToday && onMoveTaskToToday(task.id || task._id)}
-                                title="Move task to today's study plan"
+                                title="Move task to today's schedule"
                                 aria-label={`Move task ${task.title} to today`}
                               >
                                 <CalendarDays size={14} />

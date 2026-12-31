@@ -29,7 +29,7 @@ export const createNote = async (req, res, next) => {
     const userId = req.userId || req.user?._id;
     const { title, content, items, category, color, isPinned } = req.body;
 
-    const noteTitle = title && title.trim() ? title.trim() : 'Untitled Note';
+    const noteTitle = typeof title === "string" && title.trim() ? title.trim() : 'Untitled Note';
 
     const note = await Note.create({
       user: userId,

@@ -14,13 +14,6 @@ import {
   ChevronUp
 } from 'lucide-react';
 
-const getLocalDateString = (d = new Date()) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
 // Format a date string into friendly label (e.g. "Yesterday", "Oct 21")
 const formatPastDateLabel = (dateStr) => {
   if (!dateStr) return 'Past date';
@@ -40,7 +33,8 @@ const formatPastDateLabel = (dateStr) => {
 };
 
 export default function StudyPlan({ 
-  tasks, 
+  tasks,
+  today: todayStr,
   onToggleTask, 
   onToggleSubtopic, 
   onDeleteTask, 
@@ -53,7 +47,7 @@ export default function StudyPlan({
   const [filter, setFilter] = useState('all');
   const [showCatchUp, setShowCatchUp] = useState(true);
 
-  const todayStr = getLocalDateString();
+
 
   // In My Study Plan: tasks scheduled for today
   const todayTasks = tasks.filter(task => {
@@ -99,7 +93,7 @@ export default function StudyPlan({
       {/* Header with Title and Filter Actions */}
       <div className="study-plan-header">
         <div className="plan-title-group">
-          <h2 id="study-plan-heading" className="section-heading">Today's Study Plan</h2>
+          <h2 id="study-plan-heading" className="section-heading">Today's plan</h2>
           <span className="section-counter">
             {pendingCount} remaining
           </span>
@@ -107,21 +101,24 @@ export default function StudyPlan({
 
         <div className="plan-actions-group">
           {/* Quick Filter Chips */}
-          <div className="filter-chips">
+          <div className="filter-chips" role="group" aria-label="Today’s task status filters">
             <button
               className={`chip-btn ${filter === 'all' ? 'active' : ''}`}
+              aria-pressed={filter === 'all'}
               onClick={() => setFilter('all')}
             >
               All ({todayTasks.length})
             </button>
             <button
               className={`chip-btn ${filter === 'pending' ? 'active' : ''}`}
+              aria-pressed={filter === 'pending'}
               onClick={() => setFilter('pending')}
             >
               Pending ({pendingCount})
             </button>
             <button
               className={`chip-btn ${filter === 'completed' ? 'active' : ''}`}
+              aria-pressed={filter === 'completed'}
               onClick={() => setFilter('completed')}
             >
               Completed ({todayTasks.length - pendingCount})
@@ -132,7 +129,7 @@ export default function StudyPlan({
           <button 
             className="btn-primary" 
             onClick={onOpenAddModal}
-            aria-label="Add new study task"
+            aria-label="Add new task"
           >
             <Plus size={16} />
             <span>Add Task</span>
@@ -149,10 +146,10 @@ export default function StudyPlan({
             </div>
             <div>
               <div className="caught-up-title">
-                Great work! You caught up on {caughtUpTodayTasks.length} missed {caughtUpTodayTasks.length === 1 ? 'topic' : 'topics'} today 🎉
+                Great work! You caught up on {caughtUpTodayTasks.length} missed {caughtUpTodayTasks.length === 1 ? 'task' : 'tasks'} today 🎉
               </div>
               <div className="caught-up-sub">
-                {caughtUpTodayTasks.map(t => `"${t.title}"`).join(', ')} marked as learned today.
+                {caughtUpTodayTasks.map(t => `"${t.title}"`).join(', ')} marked as completed today.
               </div>
             </div>
           </div>
@@ -179,7 +176,7 @@ export default function StudyPlan({
                   {missedPastTasks.length} {missedPastTasks.length === 1 ? 'task was' : 'tasks were'} missed from yesterday / past days
                 </div>
                 <div className="missed-alert-subtext">
-                  Learned this topic today? Mark it as learned today or move it into today's active schedule below.
+                  Finished a task today? Mark it as completed or move it into today's active schedule below.
                 </div>
               </div>
             </div>
@@ -211,11 +208,11 @@ export default function StudyPlan({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Sparkles size={15} style={{ color: '#d97706' }} />
                   <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>
-                    Missed Topics to Catch Up
+                    Overdue tasks
                   </span>
                 </div>
                 <span className="catchup-drawer-hint">
-                  Check off subtopics, click "Learned Today" to mark done, or click "Move to Today"
+                  Check off subtopics, click "Completed Today" to mark done, or click "Move to Today"
                 </span>
               </div>
 
@@ -228,15 +225,15 @@ export default function StudyPlan({
                   return (
                     <div key={task.id || task._id} className="task-item catchup-item">
                       <div className="task-left">
-                        {/* Custom Checkbox - Click to Mark Learned Today */}
+                        {/* Custom Checkbox - Click to Mark Completed Today */}
                         <button
                           type="button"
                           role="checkbox"
                           aria-checked={false}
-                          aria-label={`Mark missed task "${task.title}" as learned today`}
+                          aria-label={`Mark missed task "${task.title}" as completed today`}
                           className="custom-checkbox catchup-checkbox"
                           onClick={() => onMarkLearnedToday && onMarkLearnedToday(task.id || task._id)}
-                          title="Click to mark as learned today"
+                          title="Click to mark as completed today"
                         >
                           <Check size={14} strokeWidth={3} className="catchup-hover-check" />
                         </button>
@@ -271,7 +268,7 @@ export default function StudyPlan({
                                       className="subtopic-circle-btn"
                                       onClick={() => onToggleSubtopic && onToggleSubtopic(task.id || task._id, sub.id)}
                                       aria-label={`Mark "${sub.text}" as ${isSubDone ? 'incomplete' : 'complete'}`}
-                                      title={isSubDone ? 'Mark as incomplete' : 'Mark as learned today'}
+                                      title={isSubDone ? 'Mark as incomplete' : 'Mark as completed today'}
                                     >
                                       {isSubDone ? (
                                         <span className="subtopic-circle-checked">
@@ -301,7 +298,7 @@ export default function StudyPlan({
                           </span>
                         )}
 
-                        {/* Quick Action: Mark Learned Today */}
+                        {/* Quick Action: Mark Completed Today */}
                         <button
                           type="button"
                           className="btn-mark-learned-today"
@@ -309,7 +306,7 @@ export default function StudyPlan({
                           title="Mark this task and its subtopics as completed today"
                         >
                           <Sparkles size={13} />
-                          <span>Learned Today</span>
+                          <span>Completed Today</span>
                         </button>
 
                         {/* Quick Action: Move to Today's Plan */}
@@ -317,7 +314,7 @@ export default function StudyPlan({
                           type="button"
                           className="btn-move-today"
                           onClick={() => onMoveTaskToToday && onMoveTaskToToday(task.id || task._id)}
-                          title="Move this task into today's active study plan"
+                          title="Move this task into today's schedule"
                         >
                           <CalendarDays size={13} />
                           <span>Move to Today</span>
@@ -360,10 +357,10 @@ export default function StudyPlan({
               <BookOpen size={20} />
             </div>
             <p style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-              {tasks.length === 0 ? 'Your study plan is empty.' : 'No tasks match this filter for today.'}
+              {tasks.length === 0 ? 'There is nothing scheduled for today.' : 'No tasks match this filter for today.'}
             </p>
             <p className="summary-subtitle">
-              {tasks.length === 0 ? 'Click "+ Add Task" to plan your study session.' : 'Try selecting "All" to view all your tasks.'}
+              {tasks.length === 0 ? 'Click "+ Add Task" to schedule a task.' : 'Try selecting "All" to view all your tasks.'}
             </p>
             {tasks.length === 0 && (
               <button className="btn-primary" onClick={onOpenAddModal} style={{ marginTop: '8px' }}>

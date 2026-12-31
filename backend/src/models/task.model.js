@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { isDateKey, utcDateKey } from '../services/dates.js';
 
 const subtopicSchema = new mongoose.Schema(
   {
@@ -30,6 +31,7 @@ const taskSchema = new mongoose.Schema(
     title: {
       type: String,
       required: [true, 'Please provide a task title'],
+      maxlength: 160,
       trim: true
     },
     subtopics: {
@@ -38,7 +40,9 @@ const taskSchema = new mongoose.Schema(
     },
     date: {
       type: String,
-      default: () => new Date().toISOString().split('T')[0],
+      required: true,
+      default: utcDateKey,
+      validate: isDateKey,
       index: true
     },
     completed: {
@@ -47,13 +51,23 @@ const taskSchema = new mongoose.Schema(
     },
     learnedDate: {
       type: String,
-      default: null
+      default: null,
+      validate: (value) => value == null || isDateKey(value)
     },
     category: {
       type: String,
       default: 'General',
-      trim: true
-    }
+      trim: true,
+      maxlength: 70
+    },
+    priority: { type: String, enum: ['low', 'normal', 'high', 'urgent'], default: 'normal' },
+    deadline: { type: String, default: null, validate: (value) => value == null || isDateKey(value) },
+    recurrence: { type: String, enum: ['none', 'daily', 'weekly', 'monthly'], default: 'none' },
+    recurrenceDay: { type: Number, min: 1, max: 31 },
+    recurrenceDeadlineDay: { type: Number, min: 1, max: 31 },
+    previousOccurrence: { type: mongoose.Schema.Types.ObjectId, select: false },
+    goal: { type: mongoose.Schema.Types.ObjectId, ref: 'Goal', default: null },
+    milestone: { type: mongoose.Schema.Types.ObjectId, default: null }
   },
   {
     timestamps: true,
@@ -78,6 +92,12 @@ const taskSchema = new mongoose.Schema(
 taskSchema.virtual('id').get(function () {
   return this._id ? this._id.toString() : undefined;
 });
+
+taskSchema.index({ user: 1, previousOccurrence: 1 }, {
+  unique: true,
+  partialFilterExpression: { previousOccurrence: { $exists: true } }
+});
+taskSchema.index({ user: 1, goal: 1 });
 
 const Task = mongoose.model('Task', taskSchema);
 

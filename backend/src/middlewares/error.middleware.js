@@ -1,25 +1,11 @@
-import { config } from '../config/environment.js';
-
-/**
- * Centralized error handling middleware
- * @param {Error & { statusCode?: number }} err
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
- */
-export const errorHandler = (err, req, res, next) => {
-  const statusCode = err.statusCode || 500;
-  const isDevelopment = config.nodeEnv === 'development';
-
-  const response = {
-    success: false,
-    message: err.message || 'Internal Server Error'
-  };
-
-  // Avoid exposing stack traces in production; provide in development
-  if (isDevelopment && err.stack) {
-    response.stack = err.stack;
-  }
-
-  res.status(statusCode).json(response);
-};
+export function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  const status = error.statusCode || error.status ||
+    (error.name === 'ValidationError' || error.name === 'CastError' ? 400 : error.code === 11000 ? 409 : 500);
+  const message = status >= 500 ? 'The service could not complete this request.' :
+    error.code === 11000 ? 'An item with this name already exists.' :
+    error.type === 'entity.too.large' ? 'The upload is too large.' :
+    error.name === 'ValidationError' ? Object.values(error.errors).map((item) => item.message).join(' ') : error.message;
+  if (status >= 500) console.error('LIFE OS API error:', error.name, error.code || '');
+  return res.status(status).json({ success: false, message });
+}

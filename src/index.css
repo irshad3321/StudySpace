@@ -1187,8 +1187,8 @@ a {
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  border: 2px solid var(--border-hover);
-  background-color: #ffffff;
+  border: 2px solid var(--border-control);
+  background-color: var(--bg-input);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1202,9 +1202,9 @@ a {
 }
 
 .task-item.completed .custom-checkbox {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  background-color: var(--action-bg);
+  border-color: var(--action-bg);
+  color: var(--action-text);
 }
 
 .task-details {
@@ -1289,9 +1289,9 @@ a {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background-color: var(--accent);
-  border: 1.5px solid var(--accent);
-  color: #ffffff;
+  background-color: var(--action-bg);
+  border: 1.5px solid var(--action-bg);
+  color: var(--action-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1309,7 +1309,6 @@ a {
 .subtopic-item.completed .subtopic-text {
   color: var(--text-muted);
   text-decoration: line-through;
-  opacity: 0.75;
 }
 
 .task-item.completed .task-title {
@@ -1322,7 +1321,6 @@ a {
 .task-item.completed .task-subtext {
   color: var(--text-muted);
   text-decoration: line-through;
-  opacity: 0.75;
 }
 
 /* Modal Subtopics Builder */
@@ -1437,27 +1435,27 @@ a {
 }
 
 .category-dsa {
-  background-color: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #dbeafe;
+  background-color: var(--tone-blue-bg);
+  color: var(--tone-blue);
+  border: 1px solid var(--tone-blue-border);
 }
 
 .category-algorithms {
-  background-color: #f5f3ff;
-  color: #7c3aed;
-  border: 1px solid #ede9fe;
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
 }
 
 .category-practice {
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #dcfce7;
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
 }
 
 .category-general {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
 }
 
 .status-indicator {
@@ -1481,17 +1479,11 @@ a {
   display: flex;
   align-items: center;
   gap: 4px;
-  opacity: 0;
-  transition: opacity var(--transition-fast);
-}
-
-.task-item:hover .task-actions-group {
-  opacity: 1;
 }
 
 .task-action-btn {
   color: var(--text-muted);
-  padding: 5px;
+  padding: 7px;
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -1507,12 +1499,8 @@ a {
 }
 
 .task-action-btn.delete-btn:hover {
-  color: #ef4444;
-  background-color: #fef2f2;
-}
-
-[data-theme="dark"] .task-action-btn.delete-btn:hover {
-  background-color: rgba(239, 68, 68, 0.15);
+  color: var(--danger);
+  background-color: var(--danger-bg);
 }
 
 /* Also support legacy task-delete-btn */
@@ -1866,21 +1854,19 @@ a {
   gap: 5px;
   padding: 5px 11px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  color: #ffffff;
+  background: var(--success-bg);
+  color: var(--success);
   font-size: 0.725rem;
   font-weight: 600;
-  border: none;
+  border: 1px solid var(--success-border);
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.3);
   transition: all var(--transition-fast);
 }
 
 .btn-mark-learned-today:hover {
-  background: linear-gradient(135deg, #047857 0%, #059669 100%);
+  border-color: var(--success);
   transform: translateY(-1px);
-  box-shadow: 0 3px 6px rgba(16, 185, 129, 0.35);
 }
 
 /* Quick Action: Move to Today button */
@@ -1901,8 +1887,8 @@ a {
 }
 
 .btn-move-today:hover {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--action-bg);
+  color: var(--action-text);
   transform: translateY(-1px);
 }
 
@@ -1954,26 +1940,16 @@ a {
 }
 
 .chip-btn.active {
-  background-color: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 
-.chip-btn.chip-missed.active {
-  background-color: #ef4444;
-  color: #ffffff;
-  border-color: #ef4444;
-}
-
+.chip-btn.chip-missed.active,
 .chip-btn.chip-missed:hover:not(.active) {
-  border-color: #fca5a5;
-  color: #dc2626;
-  background-color: #fef2f2;
-}
-
-[data-theme="dark"] .chip-btn.chip-missed:hover:not(.active) {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
+  border-color: var(--danger-border);
+  color: var(--danger);
+  background-color: var(--danger-bg);
 }
 
 /* Date Groups List in All Tasks */
@@ -2032,27 +2008,21 @@ a {
 }
 
 .date-relative-pill.pill-tomorrow {
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
 }
 
 .date-relative-pill.pill-past {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
 }
 
 .date-relative-pill.pill-upcoming {
-  background-color: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-}
-
-[data-theme="dark"] .date-relative-pill.pill-past {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.3);
+  background-color: var(--tone-blue-bg);
+  color: var(--tone-blue);
+  border: 1px solid var(--tone-blue-border);
 }
 
 .date-card-meta-right {
@@ -2073,9 +2043,9 @@ a {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
   font-size: 0.725rem;
   font-weight: 600;
 }
@@ -2086,17 +2056,11 @@ a {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
   font-size: 0.725rem;
   font-weight: 600;
-}
-
-[data-theme="dark"] .date-missed-badge {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.3);
 }
 
 .date-card-tasks {
@@ -2135,23 +2099,25 @@ a {
 
 .all-tasks-status-btn.covered,
 .all-tasks-status-icon.covered {
-  background-color: #10b981;
-  color: #ffffff;
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
 }
 
 .all-tasks-status-btn.covered:hover {
-  background-color: #059669;
+  border-color: var(--success);
   transform: scale(1.08);
 }
 
 .all-tasks-status-btn.missed,
 .all-tasks-status-icon.missed {
-  background-color: #ef4444;
-  color: #ffffff;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
 }
 
 .all-tasks-status-btn.missed:hover {
-  background-color: #dc2626;
+  border-color: var(--danger);
   transform: scale(1.08);
 }
 
@@ -2196,15 +2162,9 @@ a {
 
 /* RED HIGHLIGHTING FOR MISSED / UNCOVERED TASKS */
 .task-item.all-tasks-item.missed {
-  background-color: #fff8f8;
-  border: 1px solid #fecdd3;
-  border-left: 4px solid #ef4444;
-}
-
-[data-theme="dark"] .task-item.all-tasks-item.missed {
-  background-color: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.25);
-  border-left: 4px solid #ef4444;
+  background-color: var(--danger-surface);
+  border: 1px solid var(--danger-border);
+  border-left: 3px solid var(--danger);
 }
 
 .task-title.missed-title {

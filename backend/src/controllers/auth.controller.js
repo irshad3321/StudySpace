@@ -1,11 +1,13 @@
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import User from '../models/user.model.js';
 import { config } from '../config/environment.js';
 
 // Helper to generate JWT token
-const generateToken = (id) => {
-  return jwt.sign({ id }, config.jwtSecret, {
-    expiresIn: config.jwtExpiresIn
+const generateToken = (user) => {
+  return jwt.sign({ id: user.id, version: user.sessionVersion || 0 }, config.jwtSecret, {
+    expiresIn: config.jwtExpiresIn,
+    jwtid: randomUUID()
   });
 };
 
@@ -28,22 +30,22 @@ export const register = async (req, res, next) => {
   try {
     const { name, email, password, track } = req.body;
 
-    if (!name || !email || !password) {
+    if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || typeof password !== 'string' || (track !== undefined && typeof track !== 'string')) {
       return res.status(400).json({
         success: false,
         message: 'Please provide name, email, and password'
       });
     }
 
-    if (password.length < 6) {
+    if (password.length < 6 || Buffer.byteLength(password) > 72) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters'
+        message: 'Password must be at least 6 characters and at most 72 bytes'
       });
     }
 
     // Check if user already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
     if (existingUser) {
       return res.status(400).json({
         success: false,
@@ -56,10 +58,10 @@ export const register = async (req, res, next) => {
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password,
-      track: track ? track.trim() : 'DSA & CS Prep'
+      track: track ? track.trim() : 'Personal'
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
     sendTokenCookie(res, token);
 
     res.status(201).json({
@@ -88,7 +90,7 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({
         success: false,
         message: 'Please provide both email and password'
@@ -96,7 +98,7 @@ export const login = async (req, res, next) => {
     }
 
     // Find user and explicitly select password
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password +sessionVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -113,7 +115,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
     sendTokenCookie(res, token);
 
     res.status(200).json({
@@ -151,59 +153,6 @@ export const logout = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Logged out successfully'
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * Reset user password (Forgot Password)
- * POST /api/auth/reset-password
- */
-export const resetPassword = async (req, res, next) => {
-  try {
-    const { email, newPassword } = req.body;
-
-    if (!email || !newPassword) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide both your registered email and a new password'
-      });
-    }
-
-    if (newPassword.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 6 characters'
-      });
-    }
-
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'No account found with this email address'
-      });
-    }
-
-    user.password = newPassword;
-    await user.save();
-
-    const token = generateToken(user._id);
-    sendTokenCookie(res, token);
-
-    res.status(200).json({
-      success: true,
-      message: 'Password reset successfully! You are now logged in.',
-      token,
-      user: {
-        id: user._id,
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        track: user.track
-      }
     });
   } catch (error) {
     next(error);
@@ -249,20 +198,16 @@ export const updateProfile = async (req, res, next) => {
       });
     }
 
-    if (name && name.trim()) {
+    if (typeof name === 'string' && name.trim()) {
       user.name = name.trim();
     }
 
-    if (track && track.trim()) {
+    if (typeof track === 'string' && track.trim()) {
       user.track = track.trim();
     }
 
-    if (settings && typeof settings === 'object') {
-      user.settings = {
-        ...(user.settings ? user.settings.toObject ? user.settings.toObject() : user.settings : {}),
-        ...settings
-      };
-    }
+    if (typeof settings?.darkMode === 'boolean') user.settings.darkMode = settings.darkMode;
+    if (typeof settings?.reminder === 'boolean') user.settings.reminder = settings.reminder;
 
     await user.save();
 

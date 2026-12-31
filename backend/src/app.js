@@ -6,62 +6,50 @@ import apiRoutes from './routes/api.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import taskRoutes from './routes/task.routes.js';
 import noteRoutes from './routes/note.routes.js';
+import assistantRoutes from './routes/assistant.routes.js';
+import goalAccessRoutes from './routes/goalAccess.routes.js';
+import workspaceRoutes from './routes/workspace.routes.js';
 import { notFoundHandler } from './middlewares/notFound.middleware.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 
-// Initialize Express application
 const app = express();
+app.disable('x-powered-by');
+if (process.env.VERCEL === '1') app.set('trust proxy', 1);
 
-// Configure CORS for frontend origins with credentials for cookies
-const allowedOrigins = [
-  config.frontendUrl,
-  'https://studyspace-zeta.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173'
-];
+const origins = new Set([new URL(config.frontendUrl).origin]);
+if (config.nodeEnv !== 'production') {
+  origins.add('http://localhost:5173');
+  origins.add('http://127.0.0.1:5173');
+}
 
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Allow if no origin (server-to-server / curl) or matches allowed patterns
-    if (!origin || allowedOrigins.includes(origin) || (origin && origin.endsWith('.vercel.app'))) {
-      callback(null, true);
-    } else {
-      callback(null, true); // Fallback: allow request so client receives clean HTTP status instead of crash
-    }
-  },
+export const applyCors = cors({
+  origin: (origin, send) => send(null, Boolean(origin && origins.has(origin))),
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
-};
-
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
-
-// Parse incoming cookie headers
-app.use(cookieParser());
-
-// Parse incoming JSON and URL-encoded request bodies
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Root welcome route
-app.get('/', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'Welcome to the StudySpace API'
-  });
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-File-Name', 'X-Goals-Access']
 });
+app.use(applyCors);
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Cache-Control', 'private, no-store');
+  const origin = req.get('Origin');
+  if (origin && !origins.has(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return res.status(403).json({ success: false, message: 'This origin cannot modify workspace data.' });
+  }
+  return next();
+});
+app.use(cookieParser());
+app.use(express.json({ limit: '256kb' }));
 
-// Mount API routes
+app.get('/', (req, res) => res.json({ success: true, message: 'LIFE OS API' }));
 app.use('/api', apiRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/notes', noteRoutes);
-
-// Catch-all 404 Not Found handler for unmatched routes
+app.use('/api/assistant', assistantRoutes);
+app.use('/api/goals/access', goalAccessRoutes);
+app.use('/api', workspaceRoutes);
 app.use(notFoundHandler);
-
-// Centralized error handler
 app.use(errorHandler);
 
 export default app;

@@ -1,286 +1,61 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus, BookOpen, Pencil, Check, Calendar } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { localDate } from '../lib/dates';
+import { Editor, Field, Select } from './life/shared';
 
-const getLocalDateString = (d = new Date()) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-export default function AddTaskModal({ 
-  isOpen, 
-  onClose, 
-  onAddTask, 
-  taskToEdit = null, 
-  onEditTask = null 
-}) {
-  const todayStr = getLocalDateString();
-  const [title, setTitle] = useState('');
-  const [subtopics, setSubtopics] = useState([]);
-  const [currentSubtopic, setCurrentSubtopic] = useState('');
-  const [date, setDate] = useState(todayStr);
-
-  const isEditing = !!taskToEdit;
-
-  useEffect(() => {
-    if (taskToEdit) {
-      setTitle(taskToEdit.title || '');
-      if (Array.isArray(taskToEdit.subtopics) && taskToEdit.subtopics.length > 0) {
-        setSubtopics([...taskToEdit.subtopics]);
-      } else if (taskToEdit.details) {
-        // Convert legacy details into a subtopic
-        setSubtopics([
-          {
-            id: `sub_${Date.now()}`,
-            text: taskToEdit.details,
-            completed: !!taskToEdit.completed
-          }
-        ]);
-      } else {
-        setSubtopics([]);
-      }
-      setDate(taskToEdit.date || todayStr);
-      setCurrentSubtopic('');
-    } else {
-      setTitle('');
-      setSubtopics([]);
-      setDate(todayStr);
-      setCurrentSubtopic('');
-    }
-  }, [taskToEdit, isOpen, todayStr]);
-
-  if (!isOpen) return null;
-
-  const handleAddSubtopic = () => {
-    const trimmed = currentSubtopic.trim();
-    if (!trimmed) return;
-
-    setSubtopics((prev) => [
-      ...prev,
-      {
-        id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        text: trimmed,
-        completed: false
-      }
-    ]);
-    setCurrentSubtopic('');
+export default function AddTaskModal({ taskToEdit: task = {}, goals, goalAccess = false, onClose, onSave }) {
+  const [values, setValues] = useState({
+    title: task.title || '', date: task.date || localDate(), deadline: task.deadline || '', priority: task.priority || 'normal',
+    category: task.category || 'General', recurrence: task.recurrence || 'none', goal: task.goal || '', milestone: task.milestone || ''
+  });
+  const [checklist, setChecklist] = useState(() => task.subtopics?.length ? task.subtopics : task.details ? [{ id: crypto.randomUUID(), text: task.details, completed: Boolean(task.completed) }] : []);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const selectedGoal = goals.find((goal) => goal.id === values.goal);
+  const field = (key) => ({ value: values[key], onChange: (event) => setValues((current) => ({
+    ...current, [key]: event.target.value, ...(key === 'goal' ? { milestone: '' } : {})
+  })) });
+  const newItem = () => ({ id: crypto.randomUUID(), text: draft.trim(), completed: false });
+  const addItem = () => {
+    if (!draft.trim() || checklist.length >= 100) return;
+    setChecklist((current) => [...current, newItem()]);
+    setDraft('');
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!values.title.trim()) return;
+    setError('');
+    setSaving(true);
+    const subtopics = draft.trim() && checklist.length < 100 ? [...checklist, newItem()] : checklist;
+    const completed = subtopics.length ? subtopics.every((entry) => entry.completed) : Boolean(task.completed);
+    const { goal, milestone, ...taskFields } = values;
+    try {
+      await onSave({
+        ...taskFields, title: values.title.trim(), deadline: values.deadline || null,
+        ...(goalAccess ? { goal: selectedGoal ? goal : null,
+          milestone: selectedGoal?.milestones.some((entry) => entry.id === milestone) ? milestone : null } : {}),
+        subtopics, completed, learnedDate: completed ? task.learnedDate || localDate() : null
+      }, task.id || task._id);
+      onClose();
+    } catch (error) { setError(error.message); } finally { setSaving(false); }
   };
 
-  const handleKeyDownSubtopic = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleAddSubtopic();
-    }
-  };
-
-  const handleRemoveSubtopic = (idToRemove) => {
-    setSubtopics((prev) => prev.filter((s) => s.id !== idToRemove));
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-
-    // If there is any uncommitted text in the subtopic input, add it as well
-    const finalSubtopics = [...subtopics];
-    if (currentSubtopic.trim()) {
-      finalSubtopics.push({
-        id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        text: currentSubtopic.trim(),
-        completed: false
-      });
-    }
-
-    if (isEditing && onEditTask) {
-      const allDone = finalSubtopics.length > 0 
-        ? finalSubtopics.every(s => s.completed) 
-        : (taskToEdit ? taskToEdit.completed : false);
-
-      onEditTask({
-        ...taskToEdit,
-        title: title.trim(),
-        subtopics: finalSubtopics,
-        date: date || todayStr,
-        completed: allDone,
-        learnedDate: allDone ? (taskToEdit.learnedDate || todayStr) : null
-      });
-    } else if (onAddTask) {
-      onAddTask({
-        id: Date.now(),
-        title: title.trim(),
-        subtopics: finalSubtopics,
-        date: date || todayStr,
-        completed: false
-      });
-    }
-
-    setTitle('');
-    setSubtopics([]);
-    setCurrentSubtopic('');
-    setDate(todayStr);
-    onClose();
-  };
-
-  return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-heading">
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isEditing ? (
-              <Pencil size={18} style={{ color: 'var(--accent)' }} />
-            ) : (
-              <BookOpen size={18} style={{ color: 'var(--accent)' }} />
-            )}
-            <h2 id="modal-heading" className="modal-title">
-              {isEditing ? 'Edit Study Task' : 'Add Study Task'}
-            </h2>
-          </div>
-          <button 
-            className="modal-close-btn" 
-            onClick={onClose} 
-            aria-label="Close dialog"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            <div className="form-group">
-              <label htmlFor="task-title" className="form-label">Task Heading</label>
-              <input
-                id="task-title"
-                type="text"
-                className="form-input"
-                placeholder="e.g. Stack, Binary Search Tree, Recursion"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label htmlFor="task-subtopic" className="form-label">
-                  Subtopics / Checklist Items
-                </label>
-                {subtopics.length > 0 && (
-                  <span style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}>
-                    {subtopics.length} {subtopics.length === 1 ? 'subtopic' : 'subtopics'}
-                  </span>
-                )}
-              </div>
-
-              <div className="subtopic-input-row">
-                <input
-                  id="task-subtopic"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. implementation, stack using linked list"
-                  value={currentSubtopic}
-                  onChange={(e) => setCurrentSubtopic(e.target.value)}
-                  onKeyDown={handleKeyDownSubtopic}
-                />
-                <button
-                  type="button"
-                  className="subtopic-add-btn"
-                  onClick={handleAddSubtopic}
-                  title="Add subtopic"
-                >
-                  <Plus size={15} />
-                  <span>Add</span>
-                </button>
-              </div>
-              <span className="form-helper-text">
-                Type a topic and press Enter or click Add to add multiple subtopics.
-              </span>
-
-              {/* Render added subtopics chips */}
-              {subtopics.length > 0 && (
-                <div className="modal-subtopics-list">
-                  {subtopics.map((sub) => (
-                    <div key={sub.id} className="modal-subtopic-chip">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                        <span className="modal-subtopic-bullet" />
-                        <span style={{ wordBreak: 'break-word' }}>{sub.text}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="modal-subtopic-remove"
-                        onClick={() => handleRemoveSubtopic(sub.id)}
-                        aria-label={`Remove ${sub.text}`}
-                        title="Remove subtopic"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label htmlFor="task-date" className="form-label" style={{ marginBottom: 0 }}>
-                  Scheduled Date
-                </label>
-                {date !== todayStr && (
-                  <button
-                    type="button"
-                    className="btn-inline-today"
-                    onClick={() => setDate(todayStr)}
-                    title="Set date to today"
-                  >
-                    <Calendar size={12} />
-                    <span>Set to Today</span>
-                  </button>
-                )}
-              </div>
-              <input
-                id="task-date"
-                type="date"
-                className="form-input"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-              />
-              {date < todayStr && (
-                <span className="form-helper-text" style={{ color: '#d97706', marginTop: '4px' }}>
-                  This task was scheduled in the past. Click "Set to Today" if you are studying it today.
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="modal-footer">
-            <button 
-              type="button" 
-              className="btn-secondary" 
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button 
-              type="submit" 
-              className="btn-primary"
-            >
-              {isEditing ? (
-                <>
-                  <Check size={16} />
-                  <span>Save Changes</span>
-                </>
-              ) : (
-                <>
-                  <Plus size={16} />
-                  <span>Add Task</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+  return <Editor title={task.id ? 'Edit task' : 'New task'} onClose={onClose} onSubmit={submit} saving={saving} error={error}>
+    <div className="life-form-grid">
+      <Field label="Task title" wide><input autoFocus required maxLength={160} {...field('title')} /></Field>
+      <Field label="Scheduled date"><input required type="date" {...field('date')} /></Field>
+      <Field label="Deadline"><input type="date" {...field('deadline')} /></Field>
+      <Field label="Priority"><Select {...field('priority')}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></Select></Field>
+      <Field label="Category"><input maxLength={70} {...field('category')} /></Field>
+      <Field label="Repeat when completed"><Select {...field('recurrence')}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></Select></Field>
+      {goalAccess && <Field label="Goal"><Select {...field('goal')}><option value="">No goal</option>{goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</Select></Field>}
+      {goalAccess && selectedGoal?.milestones.length > 0 && <Field label="Milestone" wide><Select {...field('milestone')}><option value="">No milestone</option>{selectedGoal.milestones.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}</Select></Field>}
+      <div className="wide">
+        <div className="life-panel-head"><h3>Checklist</h3></div>
+        {checklist.map((entry) => <div key={entry.id} className="life-check-editor"><input type="checkbox" checked={entry.completed} aria-label={'Complete ' + entry.text} onChange={(event) => setChecklist((current) => current.map((item) => item.id === entry.id ? { ...item, completed: event.target.checked } : item))} /><span>{entry.text}</span><button type="button" className="life-icon-button" aria-label={'Remove ' + entry.text} onClick={() => setChecklist((current) => current.filter((item) => item.id !== entry.id))}><Trash2 size={16} /></button></div>)}
+        <div className="life-add-check"><input aria-label="New checklist item" value={draft} maxLength={300} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addItem(); } }} /><button className="btn-secondary" type="button" disabled={checklist.length >= 100} onClick={addItem}><Plus size={15} /> Add</button></div>
       </div>
     </div>
-  );
+  </Editor>;
 }

@@ -1,37 +1,58 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { 
   NotebookPen, 
   Plus, 
   Search, 
   Trash2, 
   X, 
-  Check, 
-  Clock, 
+  Check,
+  CircleAlert,
+  LoaderCircle,
   Calendar,
   ArrowRight,
   FileText,
-  Copy,
-  ExternalLink
+  Copy
 } from 'lucide-react';
+import { Empty, Feedback, PageTitle } from './life/shared';
 
 export default function Notes({ 
   notes = [], 
+  activeNoteId,
+  setActiveNoteId,
   onAddNote, 
   onUpdateNote, 
   onDeleteNote 
 }) {
   // activeNote is null when user is viewing the list of headings only
   // activeNote is a note object when user clicks on a heading to open it
-  const [activeNoteId, setActiveNoteId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving'
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+  const lastEdit = useRef(0);
+  const noteDialog = useRef(null);
+  const focusTitle = useRef(false);
 
   const titleInputRef = useRef(null);
   const contentTextareaRef = useRef(null);
 
   // Find the currently opened note
   const currentNote = notes.find(n => (n.id || n._id) === activeNoteId);
+  const currentNoteId = currentNote?.id || currentNote?._id;
+
+  useEffect(() => {
+    const dialog = noteDialog.current;
+    if (!currentNoteId || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    if (focusTitle.current) {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    } else {
+      contentTextareaRef.current?.focus();
+    }
+    return () => { if (dialog.open) dialog.close(); };
+  }, [currentNoteId]);
 
   // Filter notes by heading (search)
   const filteredNotes = notes.filter(note => {
@@ -48,66 +69,58 @@ export default function Notes({
   });
 
   // Create a new note and open it immediately for writing
-  const handleCreateNote = () => {
-    const newNoteData = {
-      title: '',
-      content: '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const createdId = onAddNote(newNoteData);
-    if (createdId) {
+  const handleCreateNote = async () => {
+    if (creating) return;
+    setCreating(true);
+    setError('');
+    try {
+      const createdId = await onAddNote({ title: 'Untitled Note', content: '' });
+      focusTitle.current = true;
       setActiveNoteId(createdId);
+      setSaveStatus('saved');
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setCreating(false);
     }
-
-    // Auto focus the heading input
-    setTimeout(() => {
-      if (titleInputRef.current) {
-        titleInputRef.current.focus();
-      }
-    }, 100);
   };
 
   // Open an existing note to write/edit inside
   const handleOpenNote = (noteId) => {
+    setError('');
+    setSaveStatus('saved');
+    focusTitle.current = false;
     setActiveNoteId(noteId);
-    setTimeout(() => {
-      if (contentTextareaRef.current) {
-        contentTextareaRef.current.focus();
-      }
-    }, 100);
   };
 
   // Close the opened note and return to seeing only headings
-  const handleCloseNote = () => {
-    if (currentNote) {
-      // If title is empty, set a friendly default
-      if (!currentNote.title || !currentNote.title.trim()) {
-        const targetId = currentNote.id || currentNote._id;
-        onUpdateNote(targetId, { ...currentNote, title: 'Untitled Note' });
+  const handleCloseNote = async () => {
+    if (currentNote && !currentNote.title?.trim()) {
+      try {
+        await onUpdateNote(currentNote.id || currentNote._id, { title: 'Untitled Note' });
+      } catch (error) {
+        setError(error.message);
+        return;
       }
     }
     setActiveNoteId(null);
   };
 
   // Handle updating note heading or content
-  const handleFieldChange = (fields) => {
+  const handleFieldChange = async (fields) => {
     if (!currentNote) return;
+    const edit = ++lastEdit.current;
     setSaveStatus('saving');
-
-    const targetId = currentNote.id || currentNote._id;
-    const updated = {
-      ...currentNote,
-      ...fields,
-      updatedAt: new Date().toISOString()
-    };
-
-    onUpdateNote(targetId, updated);
-
-    setTimeout(() => {
-      setSaveStatus('saved');
-    }, 350);
+    setError('');
+    try {
+      await onUpdateNote(currentNote.id || currentNote._id, fields);
+      if (edit === lastEdit.current) setSaveStatus('saved');
+    } catch (error) {
+      if (edit === lastEdit.current) {
+        setSaveStatus('error');
+        setError(error.message);
+      }
+    }
   };
 
   // Copy note content
@@ -135,40 +148,27 @@ export default function Notes({
 
   return (
     <div className="notes-page-wrapper">
-      {/* Top Header */}
-      <div className="notes-main-header">
-        <div className="notes-header-left">
-          <div className="notes-icon-box">
-            <NotebookPen size={22} />
-          </div>
-          <div>
-            <div className="notes-heading-title-row">
-              <h2 className="notes-page-title">My Notes</h2>
-              <span className="notes-total-badge">{notes.length}</span>
-            </div>
-            <p className="notes-page-subtitle">
-              Click any note heading to open, read, or write inside it
-            </p>
-          </div>
-        </div>
-
+      <PageTitle title="Notes" subtitle="Capture ideas, write drafts and keep them within reach.">
         <button 
           className="btn-primary notes-create-btn"
           onClick={handleCreateNote}
+          disabled={creating}
           id="btn-create-note"
         >
           <Plus size={16} />
-          <span>Add Note</span>
+          <span>New note</span>
         </button>
-      </div>
+      </PageTitle>
 
+      <Feedback error={error && !currentNote ? error : ''} />
       {/* Search Bar */}
       <div className="notes-search-container">
         <Search size={16} className="notes-search-icon" />
         <input 
           type="text"
           className="notes-search-field"
-          placeholder="Search by note heading..."
+          aria-label="Search notes by title"
+          placeholder="Search notes by title"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -176,7 +176,7 @@ export default function Notes({
           <button 
             className="notes-clear-search-btn"
             onClick={() => setSearchQuery('')}
-            title="Clear search"
+            aria-label="Clear note search"
           >
             <X size={14} />
           </button>
@@ -185,24 +185,10 @@ export default function Notes({
 
       {/* List of Notes: Showing ONLY THE HEADING */}
       {sortedNotes.length === 0 ? (
-        <div className="notes-no-items-card">
-          <div className="notes-no-items-icon">
-            <NotebookPen size={32} />
-          </div>
-          <h3>{searchQuery ? 'No matching notes found' : 'No notes added yet'}</h3>
-          <p>
-            {searchQuery 
-              ? `No note heading matches "${searchQuery}".` 
-              : 'Add your first note with a heading. You can open and write inside it anytime.'}
-          </p>
-          <button 
-            className="btn-primary" 
-            onClick={handleCreateNote}
-            style={{ marginTop: '14px' }}
-          >
-            <Plus size={15} />
-            <span>Create a Note</span>
-          </button>
+        <div className="life-card">
+          <Empty icon={NotebookPen} title={searchQuery ? 'No matching notes' : 'No notes yet'}>
+            {searchQuery ? 'Try a different title.' : 'Create a note to capture your first idea.'}
+          </Empty>
         </div>
       ) : (
         <div className="notes-headings-grid">
@@ -212,11 +198,9 @@ export default function Notes({
             const createdDate = formatDate(note.createdAt || note.updatedAt);
 
             return (
-              <div 
+              <article
                 key={noteId}
-                className="note-heading-card"
-                onClick={() => handleOpenNote(noteId)}
-                title="Click to open and write inside this note"
+                className="life-card note-heading-card"
               >
                 <div className="note-card-inner">
                   <div className="note-card-header-line">
@@ -231,7 +215,7 @@ export default function Notes({
 
                   {/* ONLY THE HEADING IS DISPLAYED */}
                   <h3 className="note-only-heading">
-                    {headingText}
+                    <button type="button" className="note-open-button" onClick={() => handleOpenNote(noteId)}>{headingText}</button>
                   </h3>
 
                   <div className="note-card-bottom-bar">
@@ -242,18 +226,14 @@ export default function Notes({
 
                     <button 
                       className="note-card-delete-icon-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteNote(noteId);
-                      }}
-                      title="Delete this note"
-                      aria-label="Delete note"
+                      onClick={() => onDeleteNote(noteId)}
+                      aria-label={'Delete note ' + headingText}
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
@@ -261,11 +241,9 @@ export default function Notes({
 
       {/* Modal / Focused View: When a note is opened to write and close */}
       {currentNote && (
-        <div className="note-modal-overlay" onClick={handleCloseNote}>
-          <div 
-            className="note-modal-dialog" 
-            onClick={(e) => e.stopPropagation()}
-          >
+        <dialog ref={noteDialog} className="note-modal-dialog" aria-label={currentNote.title?.trim() || 'Note editor'}
+          onCancel={(event) => { event.preventDefault(); handleCloseNote(); }}
+          onClick={(event) => { if (event.target === event.currentTarget) handleCloseNote(); }}>
             {/* Modal Header */}
             <div className="note-modal-header">
               <div className="note-modal-title-box">
@@ -275,15 +253,17 @@ export default function Notes({
                   className="note-modal-heading-input"
                   placeholder="Note Heading..."
                   value={currentNote.title || ''}
+                  maxLength={160}
+                  aria-label="Note title"
                   onChange={(e) => handleFieldChange({ title: e.target.value })}
                   id="note-heading-input"
                 />
               </div>
 
               <div className="note-modal-actions">
-                <div className={`note-save-status ${saveStatus}`}>
-                  <Check size={13} />
-                  <span>{saveStatus === 'saving' ? 'Saving...' : 'Saved'}</span>
+                <div className={`note-save-status ${saveStatus}`} role="status">
+                  {saveStatus === 'saving' ? <LoaderCircle size={13} className="spin-animate" /> : saveStatus === 'error' ? <CircleAlert size={13} /> : <Check size={13} />}
+                  <span>{saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Could not save' : 'Saved'}</span>
                 </div>
 
                 <button 
@@ -297,10 +277,9 @@ export default function Notes({
 
                 <button 
                   className="note-modal-action-btn delete"
-                  onClick={() => {
+                  onClick={async () => {
                     const targetId = currentNote.id || currentNote._id;
-                    onDeleteNote(targetId);
-                    handleCloseNote();
+                    if (await onDeleteNote(targetId)) setActiveNoteId(null);
                   }}
                   title="Delete note"
                 >
@@ -321,11 +300,14 @@ export default function Notes({
 
             {/* Note Writing Area: Write anything inside anytime */}
             <div className="note-modal-body">
+              <Feedback error={error} retry={error ? () => handleFieldChange({ title: currentNote.title, content: currentNote.content }) : undefined} />
               <textarea
                 ref={contentTextareaRef}
                 className="note-modal-textarea"
-                placeholder="Write anything inside this note here... You can add or edit anytime."
+                placeholder="Start writing…"
+                aria-label="Note content"
                 value={currentNote.content || ''}
+                maxLength={50000}
                 onChange={(e) => handleFieldChange({ content: e.target.value })}
                 id="note-content-textarea"
               />
@@ -343,11 +325,10 @@ export default function Notes({
                 className="btn-primary note-modal-done-btn"
                 onClick={handleCloseNote}
               >
-                <span>Done / Close</span>
+                <span>Done</span>
               </button>
             </div>
-          </div>
-        </div>
+        </dialog>
       )}
     </div>
   );
