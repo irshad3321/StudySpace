@@ -67,7 +67,7 @@ export default function Assistant({ today, tasks, agenda, documents, addTask, ed
           </div>) : <Empty icon={Sparkles} title="What would you like help with?">{enabled ? 'Ask about tasks, meetings, or a selected document.' : 'Your workspace snapshot is available while AI is offline.'}</Empty>}
           {waiting && <Feedback loading loadingLabel="Thinking…" />}
           {provider && !enabled
-            ? <Feedback error={error || 'Groq needs an API key. Set GROQ_API_KEY in backend/.env, restart the backend, and retry.'} retry={retryAvailability} />
+            ? <Feedback error={error || provider.message || 'Groq needs an API key. Configure GROQ_API_KEY on the backend and retry.'} retry={retryAvailability} />
             : <Feedback error={error} />}
         </div>
         {enabled && <form className="life-chat-form" onSubmit={(event) => { event.preventDefault(); ask(question); }}>

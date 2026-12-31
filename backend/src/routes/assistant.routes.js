@@ -12,10 +12,16 @@ import { findGoalAccess } from '../services/goalAccess.js';
 import { handle, httpError } from './workspace.routes.js';
 
 const router = Router();
+const setupMessage = config.nodeEnv === 'production'
+  ? 'Groq needs an API key. Set GROQ_API_KEY in the backend’s production environment, redeploy the backend, and retry.'
+  : 'Groq needs an API key. Set GROQ_API_KEY in backend/.env, restart the backend, and retry.';
+
 router.use(protect);
 router.get('/', (req, res) => {
   const provider = selectAssistantProvider(config);
-  res.json({ available: Boolean(provider), provider: provider?.name ?? null });
+  res.json(provider
+    ? { available: true, provider: provider.name }
+    : { available: false, provider: null, message: setupMessage });
 });
 
 const pdfType = 'application/pdf';
@@ -49,7 +55,7 @@ async function selectedDocument(id, user, provider) {
 
 router.post('/', rateLimit({ limit: 15, windowMs: 60_000, key: (req) => req.userId }), handle(async (req, res) => {
   const provider = selectAssistantProvider(config);
-  if (!provider) return res.status(503).json({ success: false, message: 'The assistant needs a backend API key. Configure GROQ_API_KEY to enable Groq.' });
+  if (!provider) return res.status(503).json({ success: false, message: setupMessage });
 
   const { question, documentId, today, history, timezone } = req.body;
   if (typeof question !== 'string' || !question.trim() || question.length > 2000 || !isDateKey(today)) {
