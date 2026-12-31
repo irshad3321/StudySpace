@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { 
   Check, 
   Plus, 
@@ -48,8 +48,6 @@ export default function StudyPlan({
 }) {
   const [filter, updateFilter] = useState('all');
   const [showCatchUp, setShowCatchUp] = useState(true);
-  const todayListRef = useRef(null);
-  const overdueListRef = useRef(null);
 
 
 
@@ -226,7 +224,8 @@ export default function StudyPlan({
                 </span>
               </div>
 
-              <div className="catchup-tasks-list life-paged-task-list" ref={overdueListRef}>
+              <TaskPagination pagination={overduePagination} label="Overdue tasks pagination" />
+              <div className="catchup-tasks-list">
                 {overduePagination.items.map((task) => {
                   const hasSubtopics = Array.isArray(task.subtopics) && task.subtopics.length > 0;
                   const completedSubs = hasSubtopics ? task.subtopics.filter(s => s.completed).length : 0;
@@ -354,14 +353,14 @@ export default function StudyPlan({
                   );
                 })}
               </div>
-              <TaskPagination pagination={overduePagination} label="Overdue tasks pagination" listRef={overdueListRef} />
             </div>
           )}
         </div>
       )}
 
       {/* Today's Task List */}
-      <div className="task-list life-paged-task-list" ref={todayListRef}>
+      <TaskPagination pagination={todayPagination} label="Today's tasks pagination" />
+      <div className="task-list">
         {filteredTasks.length === 0 ? (
           <div className="empty-tasks">
             <div className="empty-icon">
@@ -503,7 +502,6 @@ export default function StudyPlan({
           })
         )}
       </div>
-      <TaskPagination pagination={todayPagination} label="Today's tasks pagination" listRef={todayListRef} />
     </section>
   );
 }

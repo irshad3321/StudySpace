@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const defaultTasksPerPage = 10;
+const defaultTasksPerPage = 3;
 const maxPages = 3;
 
 export default function useTaskPagination(tasks) {

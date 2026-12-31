@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { 
   Calendar, 
   CalendarDays, 
@@ -32,7 +32,6 @@ export default function AllTasks({
   const [dateFilter, updateDateFilter] = useState('all');
   const [priority, setPriority] = useState('');
   const [category, setCategory] = useState('');
-  const listRef = useRef(null);
   const categories = [...new Set(tasks.map((task) => task.category || 'General'))].sort();
 
   const getCategoryClass = (category) => {
@@ -210,7 +209,8 @@ export default function AllTasks({
       </div>
 
       {/* Date Cards Section */}
-      <div className="date-groups-list life-paged-task-list" ref={listRef}>
+      <TaskPagination pagination={pagination} label="All tasks pagination" />
+      <div className="date-groups-list">
         {filteredTasks.length === 0 ? (
           <div className="empty-tasks-card">
             <div className="empty-icon">
@@ -445,7 +445,6 @@ export default function AllTasks({
           })
         )}
       </div>
-      <TaskPagination pagination={pagination} label="All tasks pagination" listRef={listRef} />
     </div>
   );
 }
