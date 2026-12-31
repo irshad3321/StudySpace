@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Check, 
   Plus, 
@@ -13,6 +13,8 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
+import useTaskPagination from '../lib/useTaskPagination';
+import TaskPagination from './life/TaskPagination';
 
 // Format a date string into friendly label (e.g. "Yesterday", "Oct 21")
 const formatPastDateLabel = (dateStr) => {
@@ -44,8 +46,10 @@ export default function StudyPlan({
   onMarkLearnedToday,
   onMoveTaskToToday
 }) {
-  const [filter, setFilter] = useState('all');
+  const [filter, updateFilter] = useState('all');
   const [showCatchUp, setShowCatchUp] = useState(true);
+  const todayListRef = useRef(null);
+  const overdueListRef = useRef(null);
 
 
 
@@ -72,6 +76,12 @@ export default function StudyPlan({
     if (filter === 'completed') return task.completed;
     return true;
   });
+  const todayPagination = useTaskPagination(filteredTasks);
+  const overduePagination = useTaskPagination(missedPastTasks);
+  const setFilter = (value) => {
+    updateFilter(value);
+    todayPagination.reset();
+  };
 
   const getCategoryClass = (category) => {
     switch (category?.toLowerCase()) {
@@ -216,8 +226,8 @@ export default function StudyPlan({
                 </span>
               </div>
 
-              <div className="catchup-tasks-list">
-                {missedPastTasks.map((task) => {
+              <div className="catchup-tasks-list life-paged-task-list" ref={overdueListRef}>
+                {overduePagination.items.map((task) => {
                   const hasSubtopics = Array.isArray(task.subtopics) && task.subtopics.length > 0;
                   const completedSubs = hasSubtopics ? task.subtopics.filter(s => s.completed).length : 0;
                   const pastLabel = formatPastDateLabel(task.date);
@@ -344,13 +354,14 @@ export default function StudyPlan({
                   );
                 })}
               </div>
+              <TaskPagination pagination={overduePagination} label="Overdue tasks pagination" listRef={overdueListRef} />
             </div>
           )}
         </div>
       )}
 
       {/* Today's Task List */}
-      <div className="task-list">
+      <div className="task-list life-paged-task-list" ref={todayListRef}>
         {filteredTasks.length === 0 ? (
           <div className="empty-tasks">
             <div className="empty-icon">
@@ -370,7 +381,7 @@ export default function StudyPlan({
             )}
           </div>
         ) : (
-          filteredTasks.map((task) => {
+          todayPagination.items.map((task) => {
             const isDone = task.completed;
             const hasSubtopics = Array.isArray(task.subtopics) && task.subtopics.length > 0;
             const completedSubs = hasSubtopics ? task.subtopics.filter(s => s.completed).length : 0;
@@ -492,6 +503,7 @@ export default function StudyPlan({
           })
         )}
       </div>
+      <TaskPagination pagination={todayPagination} label="Today's tasks pagination" listRef={todayListRef} />
     </section>
   );
 }

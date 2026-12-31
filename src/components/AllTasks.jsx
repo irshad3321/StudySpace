@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Calendar, 
   CalendarDays, 
@@ -14,7 +14,9 @@ import {
   Sparkles
 } from 'lucide-react';
 import { formatDate, onDate, shiftDate } from '../lib/dates';
+import useTaskPagination from '../lib/useTaskPagination';
 import { Select } from './life/shared';
+import TaskPagination from './life/TaskPagination';
 
 export default function AllTasks({ 
   tasks,
@@ -27,9 +29,10 @@ export default function AllTasks({
   onMarkLearnedToday,
   onMoveTaskToToday
 }) {
-  const [dateFilter, setDateFilter] = useState('all');
+  const [dateFilter, updateDateFilter] = useState('all');
   const [priority, setPriority] = useState('');
   const [category, setCategory] = useState('');
+  const listRef = useRef(null);
   const categories = [...new Set(tasks.map((task) => task.category || 'General'))].sort();
 
   const getCategoryClass = (category) => {
@@ -92,14 +95,14 @@ export default function AllTasks({
   const completedTotalCount = tasks.filter((t) => t.completed).length;
 
   // Filter tasks based on selected date filter
+  const tomorrow = shiftDate(todayStr, 1);
   const filteredTasks = tasks.filter((task) => {
     const taskDate = task.date || todayStr;
-    const { diffDays } = formatDateLabel(taskDate);
     if (priority && priority !== (task.priority || 'normal')) return false;
     if (category && category !== (task.category || 'General')) return false;
-    if (dateFilter === 'today') return diffDays === 0 || task.deadline === todayStr;
-    if (dateFilter === 'tomorrow') return diffDays === 1 || task.deadline === shiftDate(todayStr, 1);
-    if (dateFilter === 'upcoming') return diffDays >= 0;
+    if (dateFilter === 'today') return taskDate === todayStr || task.deadline === todayStr;
+    if (dateFilter === 'tomorrow') return taskDate === tomorrow || task.deadline === tomorrow;
+    if (dateFilter === 'upcoming') return taskDate >= todayStr;
     if (dateFilter === 'missed') return overdue(task);
     if (dateFilter === 'completed') return task.completed;
     return true; // 'all'
@@ -115,8 +118,17 @@ export default function AllTasks({
     return groups;
   }, {});
 
-  // Sort date keys in chronological order
-  const sortedDateKeys = Object.keys(groupedTasks).sort();
+  const orderedTasks = Object.keys(groupedTasks).sort().flatMap((day) => groupedTasks[day]);
+  const pagination = useTaskPagination(orderedTasks);
+  const visibleGroups = {};
+  for (const task of pagination.items) {
+    const day = task.date || todayStr;
+    (visibleGroups[day] ??= []).push(task);
+  }
+  const setDateFilter = (value) => {
+    updateDateFilter(value);
+    pagination.reset();
+  };
 
   return (
     <div className="all-tasks-wrapper">
@@ -180,10 +192,10 @@ export default function AllTasks({
             </button>
           </div>
 
-          <Select aria-label="Filter by priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
+          <Select aria-label="Filter by priority" value={priority} onChange={(event) => { setPriority(event.target.value); pagination.reset(); }}>
             <option value="">All priorities</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
           </Select>
-          <Select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <Select aria-label="Filter by category" value={category} onChange={(event) => { setCategory(event.target.value); pagination.reset(); }}>
             <option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}
           </Select>
           <button
@@ -198,8 +210,8 @@ export default function AllTasks({
       </div>
 
       {/* Date Cards Section */}
-      <div className="date-groups-list">
-        {sortedDateKeys.length === 0 ? (
+      <div className="date-groups-list life-paged-task-list" ref={listRef}>
+        {filteredTasks.length === 0 ? (
           <div className="empty-tasks-card">
             <div className="empty-icon">
               <BookOpen size={22} />
@@ -208,12 +220,12 @@ export default function AllTasks({
             <p className="summary-subtitle">Try selecting another filter or scheduling a task.</p>
           </div>
         ) : (
-          sortedDateKeys.map((dateKey) => {
-            const dateTasks = groupedTasks[dateKey];
+          Object.entries(visibleGroups).map(([dateKey, dateTasks]) => {
+            const allDateTasks = groupedTasks[dateKey];
             const dateMeta = formatDateLabel(dateKey);
-            const completedCount = dateTasks.filter(t => t.completed).length;
-            const missedInDate = dateTasks.filter(t => !t.completed && dateMeta.diffDays < 0).length;
-            const allDateDone = dateTasks.length > 0 && completedCount === dateTasks.length;
+            const completedCount = allDateTasks.filter(t => t.completed).length;
+            const missedInDate = allDateTasks.filter(t => !t.completed && dateMeta.diffDays < 0).length;
+            const allDateDone = completedCount === allDateTasks.length;
 
             return (
               <div key={dateKey} className="date-group-card">
@@ -229,7 +241,7 @@ export default function AllTasks({
 
                   <div className="date-card-meta-right">
                     <span className="date-completion-ratio">
-                      {completedCount} of {dateTasks.length} completed
+                      {completedCount} of {allDateTasks.length} completed
                     </span>
                     {allDateDone && (
                       <span className="date-all-done-badge">
@@ -433,6 +445,7 @@ export default function AllTasks({
           })
         )}
       </div>
+      <TaskPagination pagination={pagination} label="All tasks pagination" listRef={listRef} />
     </div>
   );
 }

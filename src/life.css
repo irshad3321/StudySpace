@@ -331,6 +331,11 @@
 .life-task-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .life-task-meta span { color: var(--text-secondary); background: var(--bg-subtle); border-radius: 5px; font-size: .7rem; padding: 2px 6px; }
 .life-task-meta :is(.high,.urgent,.late) { color: var(--danger); background: var(--danger-bg); }
+.life-paged-task-list { scroll-margin-top: 16px; }
+.life-task-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-surface); }
+.life-task-page-controls { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 8px; }
+.life-task-page-range, .life-task-page-number { color: var(--text-secondary); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.life-task-pagination .btn-secondary { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 8px; border: 1px solid var(--border-default); font-size: .78rem; }
 .life-content .task-right { flex-wrap: wrap; row-gap: 7px; }
 .life-content .task-title { overflow-wrap: anywhere; }
 .life-content .task-action-btn:focus-visible { outline-offset: 1px; }
