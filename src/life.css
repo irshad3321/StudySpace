@@ -355,6 +355,7 @@ a.life-calendar-holiday-key:hover { text-decoration: underline; }
 .life-calendar-grid.week .life-calendar-day { min-height: 170px; }
 .life-calendar-day:nth-child(7n) { border-right: 0; }
 .life-calendar-day.outside { background: var(--bg-input); color: var(--text-muted); }
+.life-calendar-day.past .life-day-target { color: var(--text-muted); }
 .life-calendar-day.selected { background: var(--bg-active); box-shadow: inset 0 0 0 1px var(--accent-border); }
 .life-day-target { display: block; color: inherit; border-radius: 7px; }
 .life-day-target::after { content: ''; position: absolute; inset: 0; }
@@ -380,6 +381,8 @@ button.life-calendar-entry:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .life-calendar-options > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .life-calendar-options[open] > div { margin-top: 9px; }
 .life-calendar-popup-entries { max-height: 142px; overflow: auto; padding: 3px; }
+.life-calendar-history { display: grid; gap: 9px; }
+.life-calendar-history > p { color: var(--text-secondary); font-size: .84rem; }
 .life-calendar-more { font-size: .65rem; }
 
 .life-dialog { margin: auto; padding: 0; width: min(565px, calc(100vw - 24px)); max-height: calc(100dvh - 28px); max-width: none; border: 1px solid var(--border-default); background: var(--bg-raised); color: var(--text-main); border-radius: 17px; box-shadow: var(--shadow-modal); }

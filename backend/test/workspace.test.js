@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import mongoose from 'mongoose';
-import { advanceDate, isDateKey } from '../src/services/dates.js';
+import { advanceDate, calendarDateKey, isDateKey, utcDateKey } from '../src/services/dates.js';
 import { readPdfExcerpt, readWordPreview } from '../src/services/documentText.js';
 import { requestAssistantReply, selectAssistantProvider } from '../src/services/assistantProvider.js';
 
@@ -44,6 +44,13 @@ test('calendar dates and monthly recurrence retain the intended day', () => {
   assert.equal(advanceDate('2028-02-27', 'weekly'), '2028-03-05');
 });
 
+test('calendar date rules use the caller’s timezone around midnight', () => {
+  const instant = new Date('2026-12-31T20:00:00Z');
+  assert.equal(calendarDateKey('Asia/Kolkata', instant), '2027-01-01');
+  assert.equal(calendarDateKey('America/Los_Angeles', instant), '2026-12-31');
+  assert.equal(calendarDateKey('invalid-zone', instant), '2026-12-31');
+});
+
 const mongoUri = process.env.LIFE_OS_TEST_MONGODB_URI;
 
 test('LIFE OS API uses MongoDB for authentication and all workspace records', {
@@ -65,6 +72,7 @@ test('LIFE OS API uses MongoDB for authentication and all workspace records', {
   const { default: Task } = await import('../src/models/task.model.js');
   const { default: User } = await import('../src/models/user.model.js');
   const { default: GoalAccess } = await import('../src/models/goalAccess.model.js');
+  const { Event, Meeting } = await import('../src/models/workspace.model.js');
   await connectDB();
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   const server = app.listen(0, '127.0.0.1');
@@ -129,11 +137,12 @@ test('LIFE OS API uses MongoDB for authentication and all workspace records', {
   });
 
   await suite.test('events, meetings, goals, task links and dashboard inputs share saved records', async () => {
+    const scheduleDate = utcDateKey();
     const { item: event } = await request('/events', { ...owner, method: 'POST', status: 201, body: {
-      title: 'Family celebration', date: '2028-01-24', endDate: '2028-01-25', category: 'Family', color: 'rose', reminderMinutes: 60
+      title: 'Family celebration', date: scheduleDate, endDate: advanceDate(scheduleDate, 'daily'), category: 'Family', color: 'rose', reminderMinutes: 60
     } });
     const { item: meeting } = await request('/meetings', { ...owner, method: 'POST', status: 201, body: {
-      title: 'Check-in', date: '2028-01-24', startTime: '13:00', endTime: '13:30', participants: ['Sam', 'Lee'],
+      title: 'Check-in', date: scheduleDate, startTime: '13:00', endTime: '13:30', participants: ['Sam', 'Lee'],
       link: 'https://example.test/meeting', notes: 'Review goals', reminderMinutes: 15
     } });
     await request('/meetings/' + meeting.id, { ...owner, method: 'PUT', body: { endTime: '12:30' }, status: 400 });
@@ -176,6 +185,26 @@ test('LIFE OS API uses MongoDB for authentication and all workspace records', {
     assert.equal((await Task.findById(task.id)).milestone, null);
     await request('/goals/' + goal.id, { ...ownerGoals, method: 'DELETE', status: 204 });
     assert.equal((await Task.findById(task.id)).goal, null);
+  });
+
+  await suite.test('past days reject new scheduling while existing history can be edited or rescheduled', async () => {
+    const timezone = 'Asia/Kolkata';
+    const now = new Date();
+    const today = calendarDateKey(timezone, now);
+    const yesterday = calendarDateKey(timezone, new Date(now.getTime() - 86_400_000));
+    for (const [path, Model] of [['/events', Event], ['/meetings', Meeting]]) {
+      const fields = { title: 'Past appointment', date: yesterday, startTime: '09:00', endTime: '10:00' };
+      await request(path, { ...owner, method: 'POST', status: 400, body: { ...fields, timezone } });
+      const historical = await Model.create({ ...fields, user: alice.user.id });
+      const itemPath = path + '/' + historical.id;
+      const edited = await request(itemPath, { ...owner, method: 'PUT', body: { title: 'Updated appointment details', date: yesterday, timezone } });
+      assert.equal(edited.item.date, yesterday);
+      assert.equal(edited.item.title, 'Updated appointment details');
+      const moved = await request(itemPath, { ...owner, method: 'PUT', body: { date: today, timezone } });
+      assert.equal(moved.item.date, today);
+      await request(itemPath, { ...owner, method: 'PUT', status: 400, body: { date: yesterday, timezone } });
+      await request(itemPath, { ...owner, method: 'DELETE', status: 204 });
+    }
   });
 
   await suite.test('documents store bytes, enforce ownership, and support metadata and folders', async () => {

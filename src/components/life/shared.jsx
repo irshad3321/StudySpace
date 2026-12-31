@@ -35,8 +35,8 @@ export function Editor({ title, children, onClose, onSubmit, onDelete, saving, e
         <footer className="life-dialog-foot">
           {onDelete && <button type="button" className="life-danger" disabled={saving} onClick={onDelete}>Delete</button>}
           <div className="life-foot-actions">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={saving}>{saving ? <LoaderCircle size={16} className="spin-animate" /> : <Check size={16} />}{submitText}</button>
+            <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>{onSubmit ? 'Cancel' : 'Close'}</button>
+            {onSubmit && <button type="submit" className="btn-primary" disabled={saving}>{saving ? <LoaderCircle size={16} className="spin-animate" /> : <Check size={16} />}{submitText}</button>}
           </div>
         </footer>
       </form>

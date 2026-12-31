@@ -48,6 +48,7 @@ export default function Calendar({ today, agenda, openEntry, onSchedule }) {
   const selected = agenda.filter((entry) => onDay(entry, date));
   const selectedHolidays = publicHolidaysOn(date);
   const holidaySource = publicHolidaySource(date);
+  const pastDay = date < today;
   const schedule = (day) => {
     setDate(day);
     onSchedule(day);
@@ -57,13 +58,13 @@ export default function Calendar({ today, agenda, openEntry, onSchedule }) {
     view === 'Week' ? formatDate(days[0]) + ' – ' + formatDate(days[6]) : formatDate(date, { month: 'long', year: 'numeric' });
 
   return <>
-    <PageTitle title="Calendar" subtitle="Select a date to schedule an event or meeting." />
+    <PageTitle title="Calendar" subtitle="Select today or a future date to schedule an event or meeting." />
     <div className="life-card life-calendar">
       <div className="life-calendar-toolbar">
         <div className="life-calendar-control">
           <button className="life-icon-button" aria-label="Previous period" onClick={() => move(-1)}><ChevronLeft size={19} /></button>
-          <h2>{view === 'Day' ? <button type="button" className="life-calendar-period" aria-label={'Schedule for ' + period}
-            aria-haspopup="dialog" onClick={() => schedule(date)}>{period}<Plus size={15} aria-hidden="true" /></button> : period}</h2>
+          <h2>{view === 'Day' ? <button type="button" className="life-calendar-period" aria-label={(pastDay ? 'View ' : 'Schedule for ') + period}
+            aria-haspopup="dialog" onClick={() => schedule(date)}>{period}{!pastDay && <Plus size={15} aria-hidden="true" />}</button> : period}</h2>
           <button className="life-icon-button" aria-label="Next period" onClick={() => move(1)}><ChevronRight size={19} /></button>
           <button className="btn-secondary" onClick={() => setDate(today)}>Today</button>
         </div>
@@ -92,8 +93,9 @@ export default function Calendar({ today, agenda, openEntry, onSchedule }) {
             const holidays = publicHolidaysOn(day);
             const holidayNames = holidays.join(', ');
             const limit = view === 'Month' ? Math.max(0, 3 - holidays.length) : entries.length;
-            return <div key={day} className={'life-calendar-day' + (day === date ? ' selected' : '') + (view === 'Month' && day.slice(0, 7) !== date.slice(0, 7) ? ' outside' : '')}>
-              <button type="button" className="life-day-target" aria-label={'Schedule for ' + formatDate(day, { dateStyle: 'full' }) + (holidayNames ? ' · ' + holidayNames : '')}
+            const past = day < today;
+            return <div key={day} className={'life-calendar-day' + (day === date ? ' selected' : '') + (past ? ' past' : '') + (view === 'Month' && day.slice(0, 7) !== date.slice(0, 7) ? ' outside' : '')}>
+              <button type="button" className="life-day-target" aria-label={(past ? 'View ' : 'Schedule for ') + formatDate(day, { dateStyle: 'full' }) + (holidayNames ? ' · ' + holidayNames : '')}
                 title={holidayNames || undefined}
                 aria-current={day === today ? 'date' : undefined} aria-haspopup="dialog" onClick={() => schedule(day)}>
                 <span className={'life-day-number' + (day === today ? ' current' : '')}>{Number(day.slice(-2))}</span>

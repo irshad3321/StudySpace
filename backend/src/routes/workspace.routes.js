@@ -5,6 +5,7 @@ import Task from '../models/task.model.js';
 import { Event, Meeting, Goal, Folder, WorkspaceDocument } from '../models/workspace.model.js';
 import { readWordPreview } from '../services/documentText.js';
 import { assertGoalAccess, findGoalAccess } from '../services/goalAccess.js';
+import { calendarDateKey, isDateKey } from '../services/dates.js';
 
 const router = Router();
 router.use(['/events', '/meetings', '/goals', '/folders', '/documents', '/workspace'], protect);
@@ -18,16 +19,20 @@ const pathId = (req) => {
   return { ...own(req), _id: req.params.id };
 };
 
-function resource(path, Model, fields, sort, { afterDelete, afterUpdate } = {}) {
+function resource(path, Model, fields, sort, { validateWrite, afterDelete, afterUpdate } = {}) {
   router.get(path, handle(async (req, res) => res.json({ items: await Model.find(own(req)).sort(sort) })));
   router.post(path, handle(async (req, res) => {
-    const item = await Model.create({ ...fieldsFrom(req.body, fields), ...own(req) });
+    const input = fieldsFrom(req.body, fields);
+    validateWrite?.(req, input);
+    const item = await Model.create({ ...input, ...own(req) });
     res.status(201).json({ item });
   }));
   router.put(path + '/:id', handle(async (req, res) => {
     const item = await Model.findOne(pathId(req));
     if (!item) throw httpError(404, 'Item not found.');
-    item.set(fieldsFrom(req.body, fields));
+    const input = fieldsFrom(req.body, fields);
+    validateWrite?.(req, input, item);
+    item.set(input);
     await item.save();
     if (afterUpdate) await afterUpdate(item, req.userId);
     res.json({ item });
@@ -40,9 +45,16 @@ function resource(path, Model, fields, sort, { afterDelete, afterUpdate } = {}) 
   }));
 }
 
+const scheduleRules = {
+  validateWrite(req, input, existing) {
+    if (isDateKey(input.date) && input.date !== existing?.date && input.date < calendarDateKey(req.body.timezone)) {
+      throw httpError(400, 'Choose today or a future date.');
+    }
+  }
+};
 const scheduleFields = ['title', 'description', 'date', 'startTime', 'endTime', 'reminderMinutes'];
-resource('/events', Event, [...scheduleFields, 'endDate', 'category', 'color'], { date: 1, startTime: 1 });
-resource('/meetings', Meeting, [...scheduleFields, 'participants', 'location', 'link', 'notes'], { date: 1, startTime: 1 });
+resource('/events', Event, [...scheduleFields, 'endDate', 'category', 'color'], { date: 1, startTime: 1 }, scheduleRules);
+resource('/meetings', Meeting, [...scheduleFields, 'participants', 'location', 'link', 'notes'], { date: 1, startTime: 1 }, scheduleRules);
 router.use('/goals', (req, res, next) => { assertGoalAccess(req).then(() => next(), next); });
 resource('/goals', Goal, ['title', 'description', 'category', 'targetDate', 'progress', 'milestones'], { updatedAt: -1 }, {
   afterDelete: (goal, user) => Task.updateMany({ user, goal: goal._id }, { $set: { goal: null, milestone: null } }),

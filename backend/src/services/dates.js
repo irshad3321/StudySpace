@@ -6,6 +6,21 @@ export function isDateKey(value) {
 
 export const utcDateKey = () => new Date().toISOString().slice(0, 10);
 
+export function calendarDateKey(timeZone, now = new Date()) {
+  if (typeof timeZone === 'string' && timeZone.length > 0 && timeZone.length <= 80) {
+    try {
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+      });
+      const parts = Object.fromEntries(formatter.formatToParts(now).map(({ type, value }) => [type, value]));
+      return [parts.year, parts.month, parts.day].join('-');
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  return now.toISOString().slice(0, 10);
+}
+
 export function advanceDate(value, frequency, monthDay) {
   const date = new Date(value + 'T00:00:00Z');
   if (frequency === 'monthly') {

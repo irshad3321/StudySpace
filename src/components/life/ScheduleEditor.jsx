@@ -30,10 +30,18 @@ export default function ScheduleEditor({ collection, item, today, save, remove, 
   };
   const commit = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setError('');
     const { title, description, date, endDate, startTime, endTime, category, color, reminderMinutes, participants, location, link, notes } = values;
-    const shared = { title, description, date, startTime, endTime, reminderMinutes: reminderMinutes === '' ? null : Number(reminderMinutes) };
+    if (date < today && (!item.id || date !== item.date)) {
+      setError('Choose today or a future date.');
+      return;
+    }
+    setSaving(true);
+    const shared = {
+      title, description, date, startTime, endTime,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      reminderMinutes: reminderMinutes === '' ? null : Number(reminderMinutes)
+    };
     try {
       await save(kind, meeting
         ? { ...shared, participants: participants.split(',').map((value) => value.trim()).filter(Boolean), location, link, notes }
@@ -63,13 +71,29 @@ export default function ScheduleEditor({ collection, item, today, save, remove, 
   const type = meeting ? 'meeting' : 'event';
   const title = calendarDate ? formatDate(calendarDate, { dateStyle: 'full' }) : (item.id ? 'Edit ' : 'New ') + type;
   const holidays = calendarDate ? publicHolidaysOn(calendarDate) : [];
+  const holidayList = holidays.length > 0 && <div className="life-calendar-popup-holidays wide">
+    {holidays.map((name) => <CalendarHoliday key={name} name={name} />)}
+  </div>;
+  const entryList = <div className="life-calendar-popup-entries">
+    {dayEntries.map((entry) => <CalendarEntry key={entry.kind + entry.id} record={entry} onClick={() => { if (!saving) onOpenEntry(entry); }} />)}
+  </div>;
+
+  if (calendarDate && calendarDate < today) {
+    return <Editor title={title} onClose={close}>
+      <div className="life-calendar-history">
+        <p>New events and meetings can be scheduled from today onward.</p>
+        {holidayList}
+        {dayEntries.length > 0 ? entryList : <p>Nothing was scheduled for this day.</p>}
+      </div>
+    </Editor>;
+  }
+
+  const minDate = item.id && values.date === item.date && item.date < today ? item.date : today;
 
   return <Editor title={title} onClose={close} onSubmit={commit} onDelete={item.id ? deleteItem : null} saving={saving} error={error}
     submitText={calendarDate ? 'Schedule ' + type : 'Save'}>
     <div className="life-form-grid">
-      {holidays.length > 0 && <div className="life-calendar-popup-holidays wide">
-        {holidays.map((name) => <CalendarHoliday key={name} name={name} />)}
-      </div>}
+      {holidayList}
       {calendarDate && <div className="life-segments wide" role="group" aria-label="Schedule type">
         <button type="button" aria-pressed={!meeting} disabled={saving} onClick={() => chooseType('events')}>Event</button>
         <button type="button" aria-pressed={meeting} disabled={saving} onClick={() => chooseType('meetings')}>Meeting</button>
@@ -77,7 +101,7 @@ export default function ScheduleEditor({ collection, item, today, save, remove, 
       <Field label="Title" wide><input autoFocus required maxLength={160} {...update('title')} /></Field>
       {!calendarDate && <>
         <Field label="Description" wide><textarea rows={3} maxLength={4000} {...update('description')} /></Field>
-        <Field label={meeting ? 'Date' : 'Start date'}><input type="date" required {...update('date')} /></Field>
+        <Field label={meeting ? 'Date' : 'Start date'}><input type="date" min={minDate} required {...update('date')} /></Field>
         {!meeting && <Field label="End date"><input type="date" min={values.date} {...update('endDate')} /></Field>}
       </>}
       <Field label="Start time"><input type="time" required={meeting} {...update('startTime')} /></Field>
@@ -88,9 +112,7 @@ export default function ScheduleEditor({ collection, item, today, save, remove, 
       </details> : details}
       {calendarDate && dayEntries.length > 0 && <details className="life-calendar-options wide">
         <summary>{dayEntries.length} scheduled</summary>
-        <div className="life-calendar-popup-entries">
-          {dayEntries.map((entry) => <CalendarEntry key={entry.kind + entry.id} record={entry} onClick={() => { if (!saving) onOpenEntry(entry); }} />)}
-        </div>
+        {entryList}
       </details>}
     </div>
   </Editor>;
