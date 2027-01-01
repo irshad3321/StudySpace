@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarDays, Layers3, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Feedback, Field } from './life/shared';
+import { Feedback, Field, SiteUpdateNotice } from './life/shared';
 
 export default function LoginPage() {
   const { login, register, requestReset, resetPassword, sessionError } = useAuth();
@@ -35,6 +35,7 @@ export default function LoginPage() {
   const titles = { login: 'Sign in', register: 'Create your account', forgot: 'Recover your account', reset: 'Set a new password' };
   const action = mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Update password' : titles[mode];
   return <main className="life-login">
+    <SiteUpdateNotice>You can still sign in and use your workspace.</SiteUpdateNotice>
     <aside className="life-login-brand">
       <div className="life-login-mark"><Layers3 size={27} /> LIFE OS</div>
       <div><h1>Organise, Plan,<br />Live Better</h1><p>One workspace for your schedule, tasks, goals, and important files.</p></div>

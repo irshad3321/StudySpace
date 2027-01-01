@@ -1,5 +1,12 @@
-import { Check, ChevronDown, CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Info, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
+
+export function SiteUpdateNotice({ children }) {
+  return <aside className="life-site-update" aria-label="Site update">
+    <Info size={17} aria-hidden="true" />
+    <div><strong>We’re updating LIFE OS.</strong>{children && <p>{children}</p>}</div>
+  </aside>;
+}
 
 export function PageTitle({ title, subtitle, children }) {
   return <header className="life-page-title"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{children}</header>;

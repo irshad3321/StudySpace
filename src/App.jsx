@@ -16,7 +16,7 @@ import GoalGate, { GoalPasswordEditor } from './components/life/GoalGate';
 import Documents, { DocumentEditor } from './components/life/Documents';
 import ScheduleEditor from './components/life/ScheduleEditor';
 import Assistant from './components/life/Assistant';
-import { Empty, Feedback, PageTitle } from './components/life/shared';
+import { Empty, Feedback, PageTitle, SiteUpdateNotice } from './components/life/shared';
 import { useAuth } from './context/AuthContext';
 import { createTaskAPI, deleteTaskAPI, fetchTasksAPI, syncTasksAPI, updateTaskAPI } from './services/taskService';
 import { createNoteAPI, deleteNoteAPI, fetchNotesAPI, syncNotesAPI, updateNoteAPI } from './services/noteService';
@@ -427,6 +427,7 @@ function Workspace({ user }) {
       <Header active={active} onOpenSidebar={() => setSidebarOpen(true)} today={today} dark={dark} onTheme={theme} reminders={reminders} openEntry={openEntry}
         records={{ ...workspace, tasks, notes }} onCreate={createFromHeader} loading={loading} />
       <main className="dashboard-content life-content">
+        {active === 'dashboard' && <SiteUpdateNotice />}
         <Feedback loading={loading} error={error} retry={() => refresh()} />
         {!loading && <>
           {active === 'dashboard' && <Dashboard today={today} name={user.name || ''} tasks={tasks} {...workspace} agenda={agenda} reminders={reminders} navigate={navigate} addTask={() => addTask()} openEntry={openEntry} />}
