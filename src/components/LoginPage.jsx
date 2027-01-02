@@ -35,7 +35,7 @@ export default function LoginPage() {
   const titles = { login: 'Sign in', register: 'Create your account', forgot: 'Recover your account', reset: 'Set a new password' };
   const action = mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Update password' : titles[mode];
   return <main className="life-login">
-    <SiteUpdateNotice>Sign in with your existing Study Space account.</SiteUpdateNotice>
+    <SiteUpdateNotice>You can still sign in with your existing account.</SiteUpdateNotice>
     <aside className="life-login-brand">
       <div className="life-login-mark"><Layers3 size={27} /> LIFE OS</div>
       <div><h1>Organise, Plan,<br />Live Better</h1><p>One workspace for your schedule, tasks, goals, and important files.</p></div>

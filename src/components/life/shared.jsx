@@ -2,9 +2,12 @@ import { Check, ChevronDown, CircleAlert, Info, LoaderCircle, X } from 'lucide-r
 import { useEffect, useId, useRef } from 'react';
 
 export function SiteUpdateNotice({ children }) {
-  return <aside className="life-site-update" aria-label="Site update">
+  return <aside className="life-site-update" aria-label="Site maintenance">
     <Info size={17} aria-hidden="true" />
-    <div><strong>Study Space is now LIFE OS.</strong>{children && <p>{children}</p>}</div>
+    <div>
+      <strong>LIFE OS is under maintenance.</strong>
+      <p>Study Space is now LIFE OS. {children}</p>
+    </div>
   </aside>;
 }
 
