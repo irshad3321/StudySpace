@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 export function SiteUpdateNotice({ children }) {
   return <aside className="life-site-update" aria-label="Site update">
     <Info size={17} aria-hidden="true" />
-    <div><strong>We’re updating LIFE OS.</strong>{children && <p>{children}</p>}</div>
+    <div><strong>Study Space is now LIFE OS.</strong>{children && <p>{children}</p>}</div>
   </aside>;
 }
 

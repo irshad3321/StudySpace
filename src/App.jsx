@@ -427,7 +427,7 @@ function Workspace({ user }) {
       <Header active={active} onOpenSidebar={() => setSidebarOpen(true)} today={today} dark={dark} onTheme={theme} reminders={reminders} openEntry={openEntry}
         records={{ ...workspace, tasks, notes }} onCreate={createFromHeader} loading={loading} />
       <main className="dashboard-content life-content">
-        {active === 'dashboard' && <SiteUpdateNotice />}
+        {active === 'dashboard' && <SiteUpdateNotice>Your workspace now brings together tasks, calendars, goals, and documents.</SiteUpdateNotice>}
         <Feedback loading={loading} error={error} retry={() => refresh()} />
         {!loading && <>
           {active === 'dashboard' && <Dashboard today={today} name={user.name || ''} tasks={tasks} {...workspace} agenda={agenda} reminders={reminders} navigate={navigate} addTask={() => addTask()} openEntry={openEntry} />}
